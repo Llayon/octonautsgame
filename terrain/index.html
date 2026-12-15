@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru" data-type="software" data-radius="round" data-buttons="solid" data-motion="full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#023d66">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="gaming">
+  <meta name="description" content="Семейная игра для детей 3–7 лет. Дайте сигнал из батискафа «Буль» и помогите морскому коньку удержаться в течении.">
+  <meta property="og:title" content="Домашний океан">
+  <meta property="og:description" content="Первая экспедиция батискафа «Буль». Где у морского конька якорь?">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/cover.webp">
+  <title>Домашний океан — живой рельеф</title>
+  <link rel="icon" href="assets/friend.webp" type="image/webp">
+  <link rel="stylesheet" href="ocean.css">
+  <script defer src="icons.js"></script>
+  <script defer src="water.js"></script>
+  <script defer src="instruments.js"></script>
+  <script defer src="terrain.js"></script>
+  <script defer src="reef.js"></script>
+  <script defer src="sonar.js?v=06"></script>
+  <script defer src="game.js"></script>
+</head>
+<body>
+  <!-- Full-screen game. The ocean, golden sub and cream wordmark set the palette. -->
+  <a class="skip" href="#play">К началу игры</a>
+  <main id="app" data-scene="home">
+    <picture class="scenery cover" aria-hidden="true">
+      <source media="(max-aspect-ratio: 1/1)" srcset="assets/portrait.webp">
+      <source media="(max-aspect-ratio: 31/20)" srcset="assets/tablet.webp">
+      <img src="assets/cover.webp" alt="" fetchpriority="high" draggable="false">
+    </picture>
+    <div id="ocean" class="scenery" hidden aria-hidden="true">
+      <div id="interior"></div>
+      <img id="sample" alt="" hidden draggable="false">
+      <video id="feed" autoplay playsinline muted disablepictureinpicture hidden></video>
+      <div id="blue"></div>
+      <canvas id="echoLayer" width="1" height="1" hidden></canvas>
+      <div id="beam"></div>
+    </div>
+    <canvas id="water" aria-hidden="true"></canvas>
+    <section id="home" class="hero" data-enter aria-label="Главное меню">
+      <div class="wrap">
+        <h1><img class="wordmark" src="assets/logo.webp" alt="Домашний океан" width="1280" height="655" draggable="false"></h1>
+        <div id="startActions">
+          <button type="button" class="action gold play" id="play" data-do="setup">
+            <span data-icon="Play"></span><span id="playText">Играть</span>
+          </button>
+          <button type="button" class="link-button" id="newGame" data-do="new" hidden>Начать заново</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="glass journal" data-do="journal">
+          <span data-icon="BookOpen"></span>Журнал
+        </button>
+        <div class="toolbar-right">
+          <button type="button" class="glass circle" data-do="sound" aria-label="Выключить звук"><span data-icon="Volume2"></span></button>
+          <button type="button" class="glass circle" data-do="settings" aria-label="Настройки для взрослых"><span data-icon="Settings"></span></button>
+        </div>
+      </div>
+    </section>
+    <section id="dive" aria-label="Экспедиция" hidden>
+      <div id="actors" tabindex="-1" role="group" aria-labelledby="line">
+        <svg id="trails" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" hidden></svg>
+        <img id="reef" src="assets/reef.webp" alt="" draggable="false" hidden>
+        <button type="button" id="gate" data-do="gate" aria-label="Показать проход над рифом" hidden>
+          <span data-icon="ArrowLeft"></span>
+        </button>
+        <div class="animal" id="friend" hidden><img src="assets/friend.webp" alt="Золотой морской конёк" draggable="false"></div>
+        <div id="hold" hidden>
+          <img src="assets/hold.webp" alt="Морской конёк у морской травы" draggable="false">
+          <button type="button" data-do="tail" id="tail" aria-label="Показать хвост морского конька"></button>
+        </div>
+        <button type="button" id="sonar" data-do="signal" class="sonar" aria-label="Дать сигнал сонаром" hidden>
+          <span data-icon="Radio"></span>
+        </button>
+        <button type="button" class="choice" id="fish" data-do="fish" aria-label="Плыть за рыбками" hidden>
+          <canvas width="380" height="304" id="school" aria-hidden="true"></canvas>
+          <span class="tag">Рыбки</span>
+        </button>
+        <button type="button" class="choice" id="bubbles" data-do="bubbles" aria-label="Плыть за пузырьками" hidden>
+          <span class="orbs" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="tag">Пузырьки</span>
+        </button>
+        <button type="button" id="bubble" data-do="bubble" aria-label="Выбрать пузырь" hidden><i class="single-orb"></i></button>
+        <button type="button" id="grass" data-do="grass" aria-label="Показать морскую траву" hidden><img src="assets/grass.webp" alt="" draggable="false"></button>
+      </div>
+      <div class="visor" aria-hidden="true"></div>
+      <div class="toolbar">
+        <button type="button" class="glass circle" data-do="pause" aria-label="Пауза"><span data-icon="Pause"></span></button>
+        <button type="button" class="hint" id="hint" data-do="hint" aria-label="Повторить подсказку">
+          <span data-icon="Lightbulb"></span><span id="line" aria-live="polite"></span>
+        </button>
+        <button type="button" class="glass circle" data-do="sound" aria-label="Выключить звук"><span data-icon="Volume2"></span></button>
+      </div>
+      <div id="progress" role="img"></div>
+      <div id="echoDock" hidden>
+        <button type="button" class="glass" id="echoAgain" data-do="scan" aria-label="Повторить сканирование" hidden>
+          <span data-icon="Radio"></span>
+        </button>
+        <div id="echoState" role="status" aria-live="polite" aria-atomic="true"></div>
+      </div>
+      <button type="button" class="glass answer" id="answer" data-do="answer" hidden>Узнать ответ</button>
+    </section>
+  </main>
+  <dialog id="panel" aria-labelledby="heading">
+    <div class="sheet" id="sheet"></div>
+  </dialog>
+  <div id="notice" role="status" hidden></div>
+  <noscript>Для погружения включите JavaScript в браузере.</noscript>
+</body>
+</html>
