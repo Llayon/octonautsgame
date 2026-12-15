@@ -95,18 +95,69 @@
 
 (function instruments(){
   "use strict";
-  const video=document.getElementById("feed");
+  // This inactive placeholder never receives a stream. WebKit can retain the
+  // previous camera layer's rotation/scale when a video element is reused.
+  const idle=document.getElementById("feed");
+  const ocean=document.getElementById("ocean"),interior=document.getElementById("interior");
   const app=document.getElementById("app");
   const lamp=document.getElementById("beam");
-  let session=0,stream,orientation=false,reference;
+  let session=0,stream,video=null,orientation=false,reference;
+
+  // One centre crop for both the live preview and the optional scene scanner.
+  // Read the window, not the oversized video rectangle that we are about to set.
+  function crop(source){
+    const w=source.videoWidth||source.naturalWidth,h=source.videoHeight||source.naturalHeight;
+    const {width,height}=ocean.getBoundingClientRect();
+    if(!(w&&h&&width&&height))return null;
+    const scale=Math.max(width/w,height/h),sw=width/scale,sh=height/scale;
+    return {width,height,view:[(w-sw)/2,(h-sh)/2,sw,sh],
+      drawWidth:w*scale,drawHeight:h*scale,size:[w,h,width,height].join("/")};
+  }
+  function fit(){
+    if(!video)return;
+    const rect=crop(video);
+    if(!rect)return;
+    const {width,height,drawWidth,drawHeight}=rect;
+    // Keep the element at the frame's true aspect ratio. Only the excess on
+    // either side gets clipped by the game viewport. No per-frame canvas copy.
+    Object.assign(video.style,{
+      width:drawWidth+"px",height:drawHeight+"px",objectFit:"fill",
+      left:(width-drawWidth)/2+"px",top:(height-drawHeight)/2+"px",right:"auto",bottom:"auto"
+    });
+  }
+  const resizeObserver=window.ResizeObserver?new ResizeObserver(fit):null;
+  function showFeed(feed){
+    const next=idle.cloneNode(false);
+    next.hidden=false;
+    next.playsInline=true;
+    next.setAttribute("webkit-playsinline","");
+    next.muted=true;
+    next.defaultMuted=true;
+    for(const type of ["loadedmetadata","resize","playing"])next.addEventListener(type,fit);
+    idle.replaceWith(next);
+    video=next;
+    resizeObserver?.observe(ocean);
+    window.addEventListener("resize",fit);
+    window.visualViewport?.addEventListener("resize",fit);
+    next.srcObject=feed;
+    return next.play();
+  }
   const stopTracks=s=>s?.getTracks().forEach(t=>t.stop());
   function close() {
     ++session;
     const active=stream;
     stream=null;
-    video.hidden=true;
-    video.pause();
-    video.srcObject=null;
+    resizeObserver?.disconnect();
+    window.removeEventListener("resize",fit);
+    window.visualViewport?.removeEventListener("resize",fit);
+    if(video){
+      const old=video;video=null;
+      for(const type of ["loadedmetadata","resize","playing"])old.removeEventListener(type,fit);
+      old.pause();
+      old.srcObject=null;
+      old.replaceWith(idle);
+    }
+    interior.hidden=false;
     delete app.dataset.camera;
     stopTracks(active);
   }
@@ -131,11 +182,11 @@
       track.addEventListener("mute",()=>{
         setTimeout(()=>{if(track.muted)lost();},1800);
       });
-      video.muted=true;
-      video.srcObject=feed;
-      video.hidden=false;
-      await video.play();
-      if(id!==session||document.hidden) return null;
+      await showFeed(feed);
+      if(id!==session)return null;
+      if(document.hidden){close();return null;}
+      fit();
+      interior.hidden=true;
       app.dataset.camera="on";
       return "";
     } catch (e) {
@@ -188,5 +239,5 @@
       return !api.requestPermission || await api.requestPermission()==="granted";
     }catch{return false;}
   }
-  window.BulDevice={camera,close,monitor,permission};
+  window.BulDevice={camera,close,crop,monitor,permission};
 })();

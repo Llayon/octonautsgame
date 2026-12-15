@@ -2,7 +2,9 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const dock=$("echoDock"),again=$("echoAgain"),label=$("echoState"),app=$("app");
-  const sample=$("sample"),feed=$("feed"),layer=$("echoLayer");
+  const sample=$("sample"),layer=$("echoLayer");
+  // Preparation can precede permission. Resolve the current video at capture time.
+  const source=r=>r.photo?sample:$("feed");
   const supported=/^https?:$/.test(location.protocol)&&!!window.Worker&&!!window.WebAssembly;
   const canvas=(w,h)=>{const a=document.createElement("canvas");a.width=w;a.height=h;return a;};
   const titles=["","Стена","Пол","Мебель"];
@@ -140,7 +142,7 @@
   function create(mode,reduced,prep=null){
     stop();
     const photo=mode==="sample";
-    run={mode,photo,source:photo?sample:feed,loaded:!photo,reduced,enabled:false,pending:0,prep};
+    run={mode,photo,loaded:!photo,reduced,enabled:false,pending:0,prep};
     if(photo)loadSample(run);
   }
   function prepare(mode,notify){
@@ -179,18 +181,11 @@
     capture(r);
     return true;
   }
-  // Match the exact centred object-fit:cover crop of the visible video or trial photo.
-  function crop(r){
-    const el=r.source,w=el.videoWidth||el.naturalWidth,h=el.videoHeight||el.naturalHeight;
-    const {width,height}=el.getBoundingClientRect();
-    if(!(w&&h&&width&&height))return null;
-    const scale=Math.max(width/w,height/h),sw=width/scale,sh=height/scale;
-    return {view:[(w-sw)/2,(h-sh)/2,sw,sh],size:[w,h,width,height].join("/"),width,height};
-  }
+  const crop=r=>window.BulDevice.crop(source(r));
   function grab(r,rect,side){
     const c=canvas(side,side),ctx=c.getContext("2d",{willReadFrequently:true});
     try{
-      ctx.drawImage(r.source,...rect.view,0,0,side,side);
+      ctx.drawImage(source(r),...rect.view,0,0,side,side);
       return ctx.getImageData(0,0,side,side).data;
     }finally{c.width=c.height=1;}
   }
@@ -202,6 +197,7 @@
   function changed(r){
     if(!current(r)||crop(r)?.size!==r.rect.size)return true;
     if(r.photo)return false;
+    const feed=source(r);
     if(!r.reference||feed.readyState<2||feed.paused||!feed.srcObject?.active)return true;
     const now=smallView(r);
     let sum=0,different=0;
@@ -216,7 +212,7 @@
     r.stale=false;
     try{
       const rect=r.rect=crop(r);
-      if(!rect||(!r.photo&&feed.readyState<2)){header(r,"retry","Повторите сигнал");settle(r);return;}
+      if(!rect||(!r.photo&&source(r).readyState<2)){header(r,"retry","Повторите сигнал");settle(r);return;}
       if(!r.photo){
         r.reference=smallView(r);
         const light=r.reference.reduce((sum,value)=>sum+value,0)/r.reference.length;
@@ -275,7 +271,7 @@
     if(!layer.hidden)moved(r);
   }
   window.addEventListener("resize",resized);
-  feed.addEventListener("resize",resized);
+  $("ocean").addEventListener("resize",resized,true);
   window.RoomSonar={supported,start,stop,scene,request,isReady,prepare,prepared};
 
   // A refracted light tile, a sandy bed and a glowing reef. They only contain
