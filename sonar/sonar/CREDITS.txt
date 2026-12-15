@@ -1,0 +1,42 @@
+Домашний океан · 0.5
+Сонар Буля
+
+Тестовое фото
+
+Living room area, Adele Berenstein, 2010
+https://commons.wikimedia.org/wiki/File:Living_room_area.jpg
+https://www.flickr.com/photos/by-adele/4421002224/
+Creative Commons Attribution 2.0 Generic
+https://creativecommons.org/licenses/by/2.0/
+
+Файл living.jpg взят с Wikimedia Commons. В игре фото обрезается по размеру
+экрана, поверх него показываются морские обитатели и эффекты сонара.
+
+Сегментация
+
+PP-MobileSeg Base · PaddlePaddle / PaddleSeg contributors
+https://github.com/PaddlePaddle/PaddleSeg
+https://github.com/PaddlePaddle/PaddleSeg/tree/release/2.10/configs/pp_mobileseg
+Модель обучена на ADE20K. Набор данных не входит в эту поставку.
+
+ONNX export by srom5
+https://huggingface.co/srom5/pp-mobileseg-base-ade20k-onnx
+Source ONNX SHA-256
+7ce5e6dd5ca4496bab5b995dc14b6c5218d48f75c0abbb5c90093473614c033f
+
+Modified for Home Ocean on 15 December 2026.
+The browser version room-q8.onnx stores 111 convolution kernels with
+per-output-channel signed int8 quantization and exposes the 64 by 64
+logits before the final Resize. No training data was added.
+Apache License 2.0, see LICENSE.pp in this directory.
+
+Вычисления
+
+ONNX Runtime Web 1.22.0
+Copyright (c) Microsoft Corporation. All rights reserved.
+https://github.com/microsoft/onnxruntime/tree/v1.22.0
+MIT License, see LICENSE.ort and NOTICE.ort in this directory.
+
+Значки интерфейса
+
+Lucide. См. ../assets/lucide-license.txt.
