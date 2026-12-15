@@ -7,6 +7,15 @@
   const canvas=(w,h)=>{const a=document.createElement("canvas");a.width=w;a.height=h;return a;};
   const titles=["","Стена","Пол","Мебель"];
   let run=null,serial=0;
+  // Some WebKit sessions release worker-only Cache Storage when the last worker
+  // is terminated on pause. Keep one page handle to the static asset cache.
+  let assets;
+  function keepAssets(){
+    if(assets)return;
+    try{
+      assets=window.caches?.open("bul-sonar-assets-v1").catch(()=>{assets=null;});
+    }catch{assets=null;}
+  }
   const current=r=>run===r&&!document.hidden&&r.enabled;
   const header=(r,state,text,areas)=>{
     if(!current(r))return;
@@ -59,6 +68,7 @@
   function error(r,why="Сонар недоступен"){
     if(!current(r))return;
     disconnect(r);
+    assets=null;
     r.error=true;
     header(r,"error",why);
   }
@@ -77,8 +87,9 @@
       r.timeout=setTimeout(()=>error(r,"Сонар не загрузился"),120000);
     };
     watch();
+    keepAssets();
     try{
-      const worker=r.worker=new Worker("sonar/worker.js?v=05b");
+      const worker=r.worker=new Worker("sonar/worker.js?v=05c");
       const alive=()=>current(r)&&r.worker===worker;
       worker.onerror=e=>{e.preventDefault();if(alive())error(r);};
       worker.onmessageerror=()=>{if(alive())error(r);};

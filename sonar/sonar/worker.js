@@ -40,6 +40,17 @@ async function read(response,size){
   if(offset!==size)throw Error("incomplete");
   return bytes;
 }
+async function stored(store,key,size){
+  if(!store)return null;
+  try{
+    const hit=await store.match(key);
+    if(!hit)return null;
+    const bytes=new Uint8Array(await hit.arrayBuffer());
+    if(bytes.length!==size)return null;
+    progress(size);
+    return bytes;
+  }catch{return null;}
+}
 async function modelParts(url,size,sha){
   const count=10,step=Math.ceil(size/count);
   const store=await localStore;
@@ -48,13 +59,8 @@ async function modelParts(url,size,sha){
   async function part(index){
     const start=index*step,end=Math.min(start+step,size)-1,len=end-start+1;
     const key=url.href+"?part="+index+"&version="+sha.slice(0,16);
-    const cached=await store?.match(key).catch(()=>null);
-    if(cached){
-      const bytes=new Uint8Array(await cached.arrayBuffer());
-      if(bytes.length===len){
-        out.set(bytes,start);progress(len);return false;
-      }
-    }
+    const cached=await stored(store,key,len);
+    if(cached){out.set(cached,start);return false;}
     const response=await fetch(url,{...options,headers:{Range:"bytes="+start+"-"+end}});
     if(response.status===200){
       // A simple web server can ignore Range. Use its one complete response.
@@ -69,29 +75,35 @@ async function modelParts(url,size,sha){
     return false;
   }
   const full=await part(0);
-  if(full)return full;
+  if(full)return {bytes:full};
   async function lane(){
     while(next<count)await part(next++);
   }
   const results=await Promise.allSettled([lane(),lane(),lane(),lane()]);
   if(results.some(s=>s.status==="rejected"))throw Error("range");
-  return out;
+  return {bytes:out,chunked:true};
 }
 async function download([file,size,sha]){
   const url=new URL(file,location.href);
   const isModel=file.endsWith(".onnx");
-  let bytes;
-  if(isModel){
-    try{bytes=await modelParts(url,size,sha);}
-    catch{bytes=await read(await fetch(url,options),size);}
-  }else bytes=await read(await fetch(url,options),size);
+  const store=await localStore;
+  const key=url.href+"?version="+sha.slice(0,16);
+  let bytes=await stored(store,key,size),chunked=false;
+  const reused=!!bytes;
+  if(!bytes&&isModel){
+    try{({bytes,chunked}=await modelParts(url,size,sha));}
+    catch{/* Fall back to the full file on servers without consistent range support. */}
+  }
+  if(!bytes)bytes=await read(await fetch(url,options),size);
   if(self.crypto?.subtle){
     const hash=new Uint8Array(await self.crypto.subtle.digest("SHA-256",bytes));
     if(Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("")!==sha){
-      if(isModel)await self.caches?.delete("bul-sonar-assets-v1").catch(()=>{});
+      await self.caches?.delete("bul-sonar-assets-v1").catch(()=>{});
       throw Error("integrity");
     }
   }
+  // Save full downloads only. A model fetched in ranges is already cached in parts.
+  if(store&&!reused&&!chunked)await store.put(key,new Response(bytes)).catch(()=>{});
   return bytes;
 }
 async function load(){
