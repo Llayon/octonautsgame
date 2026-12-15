@@ -3,7 +3,7 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const app=$("app"),stage=$("actors"),trails=$("trails");
-  const terrain=window.ReefTerrain;
+  const terrain=window.ReefTerrain,passageScale=.44;
   let board=null,step="",selected="";
   function bounds(){
     const {width,height}=stage.getBoundingClientRect();
@@ -118,8 +118,16 @@
     const nodes=[friend];
     if(via&&reef){
       // A sliver of free water is enough for the animation, never a tiny button.
-      nodes.push(gate||{x:reef.x,y:Math.max(.22,reef.y-(reef.h*.5+friend.h*.36)/H)});
-      if(!wide)nodes.push({x:dir===-1?.098:.902,y:reef.y});
+      const through=gate||{x:reef.x,y:Math.max(.22,reef.y-(reef.h*.5+friend.h*.36)/H)};
+      if(wide)nodes.push({x:friend.x+dir*.018,y:through.y+.012});
+      nodes.push(through);
+      if(wide)nodes.push({x:dest.x+(through.x-dest.x)*.18,y:through.y+.035});
+      else{
+        // Keep the entire turn outside the coral, even on a short phone.
+        const edge=reef.x+dir*(reef.w+friend.w*passageScale+14)/(2*W);
+        const turn=(reef.h+friend.h*.30)/(2*H);
+        nodes.push({x:edge,y:reef.y-turn},{x:edge,y:reef.y+turn});
+      }
     }else if(!exit&&obstructed(key)&&reef){
       nodes.push(reef);
     }else{
@@ -146,7 +154,7 @@
     for(const key of ["fish","bubbles"]){
       if(selected&&key!==selected)continue;
       const rock=obstructed(key);
-      const points=waypoints(key,rock&&!!selected,false);
+      const points=rock&&!selected?waypoints(key,false,false):waypoints(key,rock,true).slice(0,-12);
       if(rock&&!selected){
         // Leave a distinct gap over the rock, so a colour cue is never required.
         // Continue behind the opaque rock so the breaks meet its visible edges.
@@ -160,10 +168,10 @@
     const dir=route==="grass"?board.dir:route==="fish"?-1:1;
     const points=waypoints(route,via,true);
     const fw=board.friend.w;
-    const scale=route==="grass"?Math.min(1.05,board.hold.w*.48/fw):via?.48:.73;
+    const scale=route==="grass"?Math.min(1.05,board.hold.w*.48/fw):via?passageScale:.73;
     const keys=points.map((point,i)=>{
       const progress=i/(points.length-1);
-      const zoom=1+(scale-1)*Math.min(1,progress*(via?4:1));
+      const zoom=1+(scale-1)*Math.min(1,progress*(via?8:1));
       const x=(point.x-board.friend.x)*board.width,y=(point.y-board.friend.y)*board.height;
       return {transform:"translate("+x+"px,"+y+"px) scale("+zoom*dir+","+zoom+")"};
     });

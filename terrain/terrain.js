@@ -82,19 +82,24 @@
     const width=Math.max(86,size), height=Math.max(84,Math.min(h*(wide?.89:.36),width*1.13));
     const limb=wide?.12:.245, y=wide?.53:1-height/h*.53;
     const fish=at(limb,y,width,height),bubbles=at(1-limb,y,width,height);
-    const fw=wide?Math.min(w*.155,h*.56):Math.min(side?w*.29:w*.44,h*.33);
-    const friend=at(.5,wide?.48:side?.252:.285,fw,fw*1.5);
+    // On a short portrait screen, leave a lane outside the coral. Moving the
+    // guide only keeps both choice buttons at the same familiar coordinates.
+    const short=side&&!wide&&h<w*1.56;
+    const guideX=short?(side==="left"?.617:.383):.5;
+    const fw=wide?Math.min(w*.155,h*.56):Math.min(side?w*(short?.27:.29):w*.44,h*.33);
+    const guideY=short?Math.max(.212,.75*fw/h+.005):wide?.48:side?.252:.285;
+    const friend=at(guideX,guideY,fw,fw*1.5);
     const map={side,fish,bubbles,friend,gate:null,reef:null};
     if(!side)return map;
     const x=side==="left"?(wide?.325:.176):(wide?.675:.824);
-    const rw=wide?Math.min(w*.167,h*.66):Math.min(w*.34,h*.322);
-    const reef=at(wide?x:side==="left"?.277:.723,wide?.699:.475,rw,rw*.607);
+    const rw=wide?Math.min(w*.167,h*.66):Math.min(w*(short?.30:.34),h*.322);
+    const reef=at(wide?x:side==="left"?.31:.69,wide?.699:.475,rw,rw*.607);
     const diameter=Math.max(72,Math.min(145,wide?w*.155:w*.30,h*(wide?.44:.235)));
     const gate=at(x,wide?.257:Math.min(.248,.47-(diameter+rw*.607)*.52/h),diameter);
     const clear=r=>fits(r)&&![friend,fish,bubbles].some(a=>meets(a,r,2));
     if(clear(reef))map.reef=reef;
     else if(!wide){
-      const small=at(x,.475,rw*.82,rw*.82*.607);
+      const small=at(side==="left"?.31:.69,.475,rw*.82,rw*.82*.607);
       if(clear(small))map.reef=small;
     }
     if(map.reef&&clear(gate)&&!meets(map.reef,gate,2))map.gate=gate;
