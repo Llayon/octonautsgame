@@ -7,33 +7,90 @@ const resources=[
 ];
 const total=resources.reduce((n,r)=>n+r[1],0);
 let loaded=0,reported=-1,session,started=false,busy=false;
+let lastPulse=0;
 function progress(n){
   loaded+=n;
   const percent=Math.min(100,Math.floor(loaded*100/total));
-  if(reported!==percent){reported=percent;postMessage({type:"loading",percent});}
+  if(reported!==percent||performance.now()-lastPulse>8000){
+    lastPulse=performance.now();reported=percent;postMessage({type:"loading",percent});
+  }
 }
-async function download([file,size,sha]){
-  const response=await fetch(new URL(file,location.href),{mode:"same-origin",redirect:"error",credentials:"omit",cache:"force-cache"});
+// Only versioned distribution assets are cached, never frame buffers or output masks.
+// Several short transfers allow interrupted first downloads to resume on slow links.
+const localStore=(async()=>{
+  try{return await self.caches?.open("bul-sonar-assets-v1");}catch{return null;}
+})();
+const options={mode:"same-origin",redirect:"error",cache:"force-cache",credentials:"omit"};
+async function read(response,size){
   if(!response.ok)throw Error("resource");
-  let bytes;
-  if(response.body?.getReader){
-    bytes=new Uint8Array(size);
-    const reader=response.body.getReader();
-    let offset=0;
-    for(;;){
-      const {done,value}=await reader.read();
-      if(done)break;
-      bytes.set(value,offset);offset+=value.byteLength;progress(value.byteLength);
-    }
-    if(offset!==size)throw Error("incomplete");
-  }else{
-    bytes=new Uint8Array(await response.arrayBuffer());
+  if(!response.body?.getReader){
+    const bytes=new Uint8Array(await response.arrayBuffer());
     if(bytes.length!==size)throw Error("incomplete");
     progress(bytes.length);
+    return bytes;
   }
+  const bytes=new Uint8Array(size);
+  const reader=response.body.getReader();
+  let offset=0;
+  for(;;){
+    const {done,value}=await reader.read();
+    if(done)break;
+    bytes.set(value,offset);offset+=value.byteLength;progress(value.byteLength);
+  }
+  if(offset!==size)throw Error("incomplete");
+  return bytes;
+}
+async function modelParts(url,size,sha){
+  const count=10,step=Math.ceil(size/count);
+  const store=await localStore;
+  const out=new Uint8Array(size);
+  let next=1;
+  async function part(index){
+    const start=index*step,end=Math.min(start+step,size)-1,len=end-start+1;
+    const key=url.href+"?part="+index+"&version="+sha.slice(0,16);
+    const cached=await store?.match(key).catch(()=>null);
+    if(cached){
+      const bytes=new Uint8Array(await cached.arrayBuffer());
+      if(bytes.length===len){
+        out.set(bytes,start);progress(len);return false;
+      }
+    }
+    const response=await fetch(url,{...options,headers:{Range:"bytes="+start+"-"+end}});
+    if(response.status===200){
+      // A simple web server can ignore Range. Use its one complete response.
+      if(index===0)return read(response,size);
+      await response.body?.cancel();
+      throw Error("range");
+    }
+    if(response.status!==206||response.headers.get("content-range")!=="bytes "+start+"-"+end+"/"+size)throw Error("range");
+    const bytes=await read(response,len);
+    out.set(bytes,start);
+    if(store)await store.put(key,new Response(bytes)).catch(()=>{});
+    return false;
+  }
+  const full=await part(0);
+  if(full)return full;
+  async function lane(){
+    while(next<count)await part(next++);
+  }
+  const results=await Promise.allSettled([lane(),lane(),lane(),lane()]);
+  if(results.some(s=>s.status==="rejected"))throw Error("range");
+  return out;
+}
+async function download([file,size,sha]){
+  const url=new URL(file,location.href);
+  const isModel=file.endsWith(".onnx");
+  let bytes;
+  if(isModel){
+    try{bytes=await modelParts(url,size,sha);}
+    catch{bytes=await read(await fetch(url,options),size);}
+  }else bytes=await read(await fetch(url,options),size);
   if(self.crypto?.subtle){
     const hash=new Uint8Array(await self.crypto.subtle.digest("SHA-256",bytes));
-    if(Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("")!==sha)throw Error("integrity");
+    if(Array.from(hash,b=>b.toString(16).padStart(2,"0")).join("")!==sha){
+      if(isModel)await self.caches?.delete("bul-sonar-assets-v1").catch(()=>{});
+      throw Error("integrity");
+    }
   }
   return bytes;
 }

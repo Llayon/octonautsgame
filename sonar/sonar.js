@@ -71,9 +71,14 @@
     if(r.worker||!current(r))return;
     r.error=false;r.percent=0;
     header(r,"loading","Готовлю сонар…");
-    r.timeout=setTimeout(()=>error(r,"Сонар не загрузился"),70000);
+    // Idle watchdog, not a cap on total download time.
+    const watch=()=>{
+      clearTimeout(r.timeout);
+      r.timeout=setTimeout(()=>error(r,"Сонар не загрузился"),120000);
+    };
+    watch();
     try{
-      const worker=r.worker=new Worker("sonar/worker.js");
+      const worker=r.worker=new Worker("sonar/worker.js?v=05b");
       const alive=()=>current(r)&&r.worker===worker;
       worker.onerror=e=>{e.preventDefault();if(alive())error(r);};
       worker.onmessageerror=()=>{if(alive())error(r);};
@@ -81,6 +86,7 @@
         if(!alive())return;
         if(data.type==="error"){error(r);return;}
         if(data.type==="loading"){
+          watch();
           const percent=Math.floor(data.percent/5)*5;
           if(percent!==r.percent){
             r.percent=percent;
