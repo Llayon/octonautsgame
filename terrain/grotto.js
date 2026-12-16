@@ -311,6 +311,12 @@
     }else miss(r);
   }
   for(const area of [field,lamp]){
+    // A quick swipe can leave the browser waiting for a kinetic scroll, even
+    // with touch-action:none. It then uses the first tap on the result sheet
+    // to stop the fling. Only claim an actual one-finger drag on our beam.
+    area.addEventListener("touchmove",e=>{
+      if(active(run)&&!run.pendingLamp&&e.cancelable&&e.touches.length===1)e.preventDefault();
+    },{passive:false});
     area.addEventListener("pointerdown",beginDrag);
     area.addEventListener("pointermove",drag);
     area.addEventListener("pointerup",release);
