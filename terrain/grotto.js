@@ -34,6 +34,38 @@
   const root=$("grotto"),field=$("grottoField"),rocks=$("rockscape");
   const guest=$("hideout"),visitor=$("visitor"),lamp=$("caveLamp"),fx=$("torchFx");
   const prompt=$("caveLine"),ring=$("guideRing"),count=$("grottoCount");
+  // Keep the hiding spot playable before a slow download finishes. The two
+  // opaque background layers use the same framing at both resolutions.
+  const small=scope.BulMiniatures;
+  if(small){
+    rocks.style.setProperty("--under-tall","url("+small.cavernup+")");
+    rocks.style.setProperty("--under-wide","url("+small.cavern+")");
+  }
+  // An image may report its natural size after only a few bytes. Wait for
+  // decoding before replacing the tiny copy, including in the journal. Keep
+  // a pending octopus load from overwriting the next visitor.
+  const loading=new Map();
+  function illustrate(img,kind,src){
+    img.dataset.portrait=kind;
+    if(!small?.[kind]||src.startsWith("data:")){img.src=src;return;}
+    img.src=small[kind];
+    if(!loading.has(kind)){
+      const photo=new Image();
+      const done=new Promise(resolve=>{
+        photo.onload=async()=>{
+          try{if(photo.decode)await photo.decode();resolve(true);}
+          catch{resolve(false);}
+        };
+        photo.onerror=()=>resolve(false);
+        photo.src=src;
+      });
+      loading.set(kind,done);
+      done.then(ok=>{if(!ok)loading.delete(kind);});
+    }
+    loading.get(kind).then(ok=>{
+      if(ok&&img.isConnected&&img.dataset.portrait===kind)img.src=src;
+    });
+  }
   const audio=scope.BulAudio,device=scope.BulDevice;
   const px=n=>n+"px";
   const place=(el,x,y,size)=>Object.assign(el.style,{left:px(x),top:px(y),width:px(size),height:px(size)});
@@ -332,7 +364,7 @@
     const r=run={kind,mode,tilt,side,still,found,stage:"off",round:0,paused:false,
       more:mode==="explorer"&&kind==="octopus",finger:null,manualUntil:0,blockLamp:0,raf:0};
     root.hidden=false;root.dataset.kind=kind;root.dataset.mode=mode;
-    visitor.src=image;
+    illustrate(visitor,kind,image);
     setStage(r,"off");layout(r,true);speak(r);
     lamp.focus({preventScroll:true});
   }
@@ -342,6 +374,6 @@
     layout(run,true);
   }
   window.addEventListener("resize",resize);
-  scope.BulGrotto={start,stop,freeze,resume,switchOn,guide,
+  scope.BulGrotto={start,stop,freeze,resume,switchOn,guide,illustrate,
     repeat(){if(active(run))speak(run);}};
 })(globalThis);

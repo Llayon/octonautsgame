@@ -22,8 +22,8 @@
 #grotto {z-index:6;isolation:isolate;overflow:hidden;background:#032947;--amber:#ffd95e}
 #grottoField {overflow:hidden;touch-action:none;outline:0;cursor:crosshair;-webkit-user-select:none}
 #rockscape {position:absolute;background:linear-gradient(#064f86,#01969d 50%,#eec589);background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
-#grotto[data-aspect=tall] #rockscape {background-image:url(assets/cavernup.webp)}
-#grotto[data-aspect=wide] #rockscape {background-image:url(assets/cavern.webp)}
+#grotto[data-aspect=tall] #rockscape {background-image:url(assets/cavernup.webp),var(--under-tall,none)}
+#grotto[data-aspect=wide] #rockscape {background-image:url(assets/cavern.webp),var(--under-wide,none)}
 #grotto .toolbar {align-items:center;gap:8px}
 #grotto .hint {min-width:0;max-width:min(66vw,710px)}
 #grotto .hint .icon {flex:none}
@@ -78,7 +78,7 @@
 #grotto[data-spot=sand] #grottoCount i:first-child {background:white}
 #grotto[data-paused] * {animation-play-state:paused!important}
 #panel[data-page=grottoSetup] .sheet,#panel[data-page=cavePause] .sheet {max-width:530px}
-.grottoBadge {width:clamp(95px,23vmin,154px);aspect-ratio:1.8;background:url(assets/grotto.webp) center/cover no-repeat;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 3px #c2f4ff,0 4px 0 4px #116b8e3d}
+.grottoBadge {width:clamp(95px,23vmin,154px);aspect-ratio:1.8;background:url(assets/grotto.webp) center/cover no-repeat,radial-gradient(ellipse,#062440 40%,#268aa1 72%);border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 3px #c2f4ff,0 4px 0 4px #116b8e3d}
 .grottoBadge .peekEyes {font-size:clamp(17px,4vmin,27px);filter:drop-shadow(0 3px 3px #003056)}
 #panel .speciesTabs {display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
 #panel .speciesTabs button {display:grid;place-items:center;min-width:60px;height:56px;padding:3px 9px;border-radius:18px;background:#f8feff;border:2px solid #7ed0e9}

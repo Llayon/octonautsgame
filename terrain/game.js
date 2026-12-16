@@ -206,6 +206,10 @@
       if(panel.showModal)panel.showModal();
       else panel.setAttribute("open","");
     }
+    for(const pic of sheet.querySelectorAll("img[data-portrait]")){
+      const kind=pic.dataset.portrait;
+      grotto.illustrate(pic,kind,fieldGuide[kind].src);
+    }
     const previous=focused?sheet.querySelector(`[data-do="${focused}"]`):null;
     const systemSwitch=sheet.querySelector('[data-do="motion"]');
     if(systemSwitch&&reduced.matches)systemSwitch.disabled=true;
@@ -279,10 +283,12 @@
     hermit:{name:"Рак-отшельник",src:"assets/hermit.webp",alt:"Рак-отшельник выглядывает из полосатой раковины",
       fact:"Рак-отшельник прячет мягкое брюшко в пустой раковине улитки. Когда вырастет, подыщет раковину побольше."}
   };
+  const portrait=key=>key!=="horse"&&grotto?.illustrate?
+    'data-portrait="'+key+'"':'src="'+fieldGuide[key].src+'"';
   function bookCard(key,label){
     const c=fieldGuide[key];
     return '<div class="entry">'+icon("BookOpen")+label+'</div>'+
-      '<img class="reward'+(key==="horse"?"":" caveReward")+'" src="'+c.src+'" alt="'+c.alt+'">'+
+      '<img class="reward'+(key==="horse"?"":" caveReward")+'" '+portrait(key)+' alt="'+c.alt+'">'+
       '<p class="fact">'+c.fact+'</p>';
   }
   function journal(finished=false,key){
@@ -298,7 +304,7 @@
     const label=finished?"Открытие в журнале":"Журнал открытий";
     const tabs=!finished&&available.length>1?'<div class="speciesTabs" role="group" aria-label="Обитатели океана">'+
       available.map(id=>'<button type="button" aria-pressed="'+(id===selected)+'" data-do="'+id+'" aria-label="'+
-        fieldGuide[id].name+'"><img alt="" src="'+fieldGuide[id].src+'"></button>').join("")+'</div>':"";
+        fieldGuide[id].name+'"><img alt="" '+portrait(id)+'></button>').join("")+'</div>':"";
     const invitation=state.mode==="together"?"Согнём пальчик, как конёк сгибает хвостик?":"Как ты назовёшь нашего конька?";
     show(finished?"finish":"journal",fieldGuide[selected].name,
       bookCard(selected,label)+tabs+
