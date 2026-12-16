@@ -62,14 +62,20 @@
       trails.setAttribute("hidden","");
     }
   }
-  function layout(name,frame){
+  function layout(name,frame,resume=null){
     if(name==="anchor"&&board?.hold){
       step=name;
       $("reef").hidden=true;
       return;
     }
     step=name;selected="";
-    const map=terrain.compute(frame,{...bounds(),step});
+    const view=bounds();
+    // A brief trip into the grotto only keeps screen positions, never the source
+    // image or a segmentation grid. On rotation recompute to fit the new view.
+    if(resume&&resume.width===view.width&&resume.height===view.height){
+      placeMap(resume);return;
+    }
+    const map=terrain.compute(frame,{...view,step,side:resume?.side,preferred:resume?.target});
     placeMap(map);
   }
   function resize(){

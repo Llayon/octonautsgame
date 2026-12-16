@@ -1,0 +1,130 @@
+/* A small, optional expedition, available from the launch screen and
+   from the very same opening the sonar paints on a recognised table. */
+.moreDives {display:flex;align-items:center;justify-content:center;gap:12px;width:max-content}
+#cavePlay {gap:.6em;min-height:clamp(48px,6.6vmin,62px);padding-inline:1.16em;font-size:clamp(16px,2.4vmin,23px)}
+#cavePlay .peekEyes {font-size:clamp(13px,1.9vmin,20px)}
+.peekEyes {position:relative;display:flex;align-items:center;justify-content:center;gap:.12em;filter:drop-shadow(0 3px 4px #001729a6);pointer-events:none}
+.peekEyes i {display:block;width:1em;height:1.17em;background:radial-gradient(ellipse at 38% 30%,white 35%,#fff5ce 75%,#e09a48);position:relative;border-radius:55% 56% 45% 44%;transform-origin:50% 62%;animation:peek 4.15s ease-in-out infinite}
+.peekEyes i::before {content:"";position:absolute;inset:23% 10% 12% 31%;background:radial-gradient(circle at 30% 31%,#fff 0 15%,#062c43 19% 46%,#0a959a 53% 65%,#072c4e 70%);border-radius:100%}
+.peekEyes i+i::before {left:20%;right:21%}
+.peekEyes i+i {height:1.1em}
+@keyframes peek {0%,36%,40%,45%,49%,100%{scale:1}38%,47%{scale:1 .06}}
+#caveDoor {position:absolute;translate:-50% -50%;z-index:0;min-width:52px;min-height:48px;display:grid;place-items:center;isolation:isolate;border-radius:46%;font-size:clamp(15px,4.2vmin,32px)}
+#caveDoor .peekEyes {padding:.28em .41em;border-radius:50%;background:radial-gradient(ellipse,#062440e8 0 40%,transparent 73%)}
+#caveDoor::before {content:"";position:absolute;width:3.9em;height:2.7em;max-width:95%;border-radius:50%;background:radial-gradient(ellipse,#9cfcff38,transparent 71%);box-shadow:0 0 12px #fff3ae80,inset 0 0 6px #9efcffbd;animation:openGlow 2.4s ease-in-out infinite}
+@keyframes openGlow {50%{scale:1.09;opacity:.5}}
+#echoState button.mark-6 {justify-content:center;text-shadow:none;color:#153a54;min-width:50px;min-height:44px;background:linear-gradient(#fff6b8,#ffca35);margin-block:-8px;margin-inline:-3px;padding:0 7px;border-radius:15px;box-shadow:inset 0 -3px 0 #ef9825,0 1px 5px #002638c9;font-weight:900}
+#echoState button.mark-6::before {display:none}
+#echoState:has(button.mark-6){padding-block:10px;overflow:visible}
+#echoDock:has(button.mark-6) {min-height:52px}
+/* Close-up. The image is framed by JS to keep both recesses in reach. */
+#grotto,#grottoField,#torchFx,#glints {position:absolute;inset:0;width:100%;height:100%}
+#grotto {z-index:6;isolation:isolate;overflow:hidden;background:#032947;--amber:#ffd95e}
+#grottoField {overflow:hidden;touch-action:none;outline:0;cursor:crosshair;-webkit-user-select:none}
+#rockscape {position:absolute;background:linear-gradient(#064f86,#01969d 50%,#eec589);background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
+#grotto[data-aspect=tall] #rockscape {background-image:url(assets/cavernup.webp)}
+#grotto[data-aspect=wide] #rockscape {background-image:url(assets/cavern.webp)}
+#grotto .toolbar {align-items:center;gap:8px}
+#grotto .hint {min-width:0;max-width:min(66vw,710px)}
+#grotto .hint .icon {flex:none}
+#grotto .visor {border-radius:min(8vmin,55px)}
+#glints{pointer-events:none;background:
+  radial-gradient(circle at 19% 30%,#eefffc9e 1px,transparent 2.5px),
+  radial-gradient(circle at 52% 42%,#c2fff86b 1px,transparent 3px),
+  radial-gradient(circle at 79% 59%,#caffeb94 1px,transparent 3.5px);
+  background-size:166px 195px,245px 314px,221px 251px;opacity:.67}
+#hideout,#cavePing,#guideRing {position:absolute;transform:translate(-50%,-50%);border-radius:50%}
+#hideout {display:block;touch-action:none;cursor:crosshair;outline-offset:0;transition:none}
+#hideout:hover,#hideout:active {transform:translate(-50%,-50%);filter:none}
+#hideout::before,.nest {content:"";position:absolute;left:8%;width:84%;height:22%;bottom:0;background:radial-gradient(ellipse,#001525cf,transparent 67%)}
+.nest {height:86%;bottom:8%;border-radius:50%;background:radial-gradient(ellipse,#0c3f4a8f,transparent 69%)}
+#visitor {position:relative;z-index:1;width:100%;height:100%;object-fit:contain;filter:brightness(.47) saturate(.72);transition:filter .42s ease,opacity .42s ease;opacity:.68}
+#grotto[data-kind=octopus] #visitor {filter:hue-rotate(174deg) saturate(.88) brightness(.53)}
+#grotto[data-kind=octopus][data-spot=sand] #visitor {filter:sepia(.9) saturate(1.7) brightness(.9)}
+#grotto[data-mode=together] #visitor,#grotto[data-guided] #visitor {opacity:.96;filter:brightness(.9) saturate(.9)}
+#grotto[data-guided] #visitor{filter:brightness(1.08) saturate(1)}
+.eyeShine {position:absolute;z-index:2;display:block;width:11%;aspect-ratio:1/1;left:42%;top:30%;background:radial-gradient(circle at 36% 25%,#fff 0 11%,#07273a 16% 39%,#ffc753 43% 55%,#fff1c8 59%);border-radius:50%;box-shadow:0 0 5px #fffbc7,0 0 10px #fff391a8;transform:translate(-50%,-50%);animation:closeEyes 3.9s ease infinite}
+.eyeShine+.eyeShine {left:62%;top:25%;width:8%}
+#grotto[data-kind=hermit] .eyeShine{left:36%;top:44%;width:12%}
+#grotto[data-kind=hermit] .eyeShine+.eyeShine{left:53%;top:42%;width:11%}
+@keyframes closeEyes {0%,25%,31%,71%,77%,100%{transform:translate(-50%,-50%)}28%,74%{transform:translate(-50%,-50%) scaleY(.1)}}
+#grotto[data-stage=found] .eyeShine,#grotto[data-stage=found] .nest,#grotto[data-stage=found] #hideout::before {display:none}
+#grotto[data-stage=found] #visitor{opacity:1;filter:drop-shadow(0 10px 12px #04334880)}
+#grotto[data-stage=found][data-kind=octopus][data-mode=explorer] #visitor {animation:blueSkin 2.2s ease-out both}
+#grotto[data-stage=found][data-kind=octopus][data-spot=sand] #visitor {animation-name:sandSkin}
+@keyframes blueSkin{
+  0%,64%{filter:drop-shadow(0 10px 16px #042c54aa) hue-rotate(181deg) saturate(1.2) brightness(1.05)}
+  100%{filter:drop-shadow(0 10px 16px #042c54aa)}
+}
+@keyframes sandSkin{
+  0%,64%{filter:drop-shadow(0 10px 15px #47251087) sepia(.96) saturate(1.66) brightness(1.18)}
+  100%{filter:drop-shadow(0 10px 15px #47251087)}
+}
+#cavePing {opacity:0;border:3px solid #fff9bc;pointer-events:none}
+#cavePing.ripple {animation:missed .62s ease-out}
+@keyframes missed {from{opacity:.9;transform:translate(-50%,-50%) scale(.6)}to{opacity:0;transform:translate(-50%,-50%) scale(2.2)}}
+#guideRing {box-shadow:inset 0 0 16px #fff8ac,0 0 12px #ffc93f;outline:3px dashed #ffe780;pointer-events:none;animation:openGlow 1.7s ease-in-out infinite}
+#caveLamp {touch-action:none;z-index:4;display:grid;place-items:center;position:absolute;bottom:calc(var(--bottom) + 9px);left:50%;translate:-50% 0;width:clamp(60px,14vmin,96px);aspect-ratio:1;isolation:isolate;border-radius:100%;border:3px solid #e5fcff;box-shadow:0 0 0 3px #002f49,0 6px 0 3px #002e4c,0 12px 25px #00192aaa,inset 0 2px 6px #008ab5;background:linear-gradient(#cffcfe,#3492ae 40%,#01547a 57%,#147e98)}
+#caveLamp::before {content:"";position:absolute;inset:7%;border:3px solid #033952;border-radius:100%;background:#000f2c;box-shadow:0 2px 2px #76dcea}
+.lens {position:relative;width:76%;height:76%;border-radius:100%;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 47%,#fff 25%,#fffcca 55%,#ffc83f 87%);color:#773b06;box-shadow:0 0 28px 8px #fffcbba3,inset 0 0 12px #faab1f}
+.lens .icon {height:63%;width:63%;stroke-width:2.3;stroke:#003b61;fill:#fff4b8}
+#grotto[data-stage=off] #caveLamp{width:clamp(90px,23vmin,132px);bottom:max(9%,calc(var(--bottom) + 9px))}
+#grotto[data-stage=off] .lens{background:linear-gradient(#fff5a8,#ffcf2b 61%,#ff9400);box-shadow:inset 0 3px 5px #fff0a5,inset 0 -4px 7px #df6000}
+#grotto[data-stage=off] #caveLamp::after,#caveLamp.hintLamp::after{content:"";position:absolute;inset:-15%;border-radius:100%;border:4px solid #fff4b6;animation:pulse 2.3s ease-out infinite}
+#grotto:not([data-stage=off]) .lens .icon {opacity:.68}
+#grottoCount {position:absolute;z-index:4;bottom:var(--bottom);right:var(--side);display:flex;gap:10px;border-radius:999px;background:#023955d9;padding:9px 14px}
+#grottoCount i {width:11px;height:11px;border:2px solid #d6f6ff;border-radius:50%;background:#3988a9}
+#grotto[data-spot=rock] #grottoCount i:first-child,#grotto[data-spot=sand] #grottoCount i:last-child{background:#ffcf24;border-color:#fff5a0}
+#grotto[data-spot=sand] #grottoCount i:first-child {background:white}
+#grotto[data-paused] * {animation-play-state:paused!important}
+#panel[data-page=grottoSetup] .sheet,#panel[data-page=cavePause] .sheet {max-width:530px}
+.grottoBadge {width:clamp(95px,23vmin,154px);aspect-ratio:1.8;background:url(assets/grotto.webp) center/cover no-repeat;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 3px #c2f4ff,0 4px 0 4px #116b8e3d}
+.grottoBadge .peekEyes {font-size:clamp(17px,4vmin,27px);filter:drop-shadow(0 3px 3px #003056)}
+#panel .speciesTabs {display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+#panel .speciesTabs button {display:grid;place-items:center;min-width:60px;height:56px;padding:3px 9px;border-radius:18px;background:#f8feff;border:2px solid #7ed0e9}
+#panel .speciesTabs img {height:46px;width:46px;object-fit:contain}
+#panel .speciesTabs [aria-pressed=true]{background:#fff4bf;border-color:#e6a32e}
+#panel .speciesTabs [aria-pressed=false] img{filter:saturate(.6)}
+#panel .caveReward{width:min(54vw,29vh,286px)}
+@media(orientation:portrait){
+  #home .moreDives:has(#newGame:not([hidden])) {width:min(calc(100vw - 24px),400px);gap:10px}
+  .moreDives:has(#newGame:not([hidden])) .link-button {padding-inline:12px;font-size:clamp(14px,3.8vw,16px);min-height:46px}
+  #grotto .hint {max-width:calc(100vw - 2*var(--side) - 2*var(--control) - 16px);font-size:clamp(15px,4.4vw,25px)}
+}
+@media (max-width:365px) {
+  #cavePlay .peekEyes{font-size:11px}
+  #home .moreDives:has(#newGame:not([hidden])) .link-button {font-size:14px;padding-inline:8px}
+  #grotto .hint {font-size:15px;padding-inline:.35em}
+  #echoState button.mark-6 {min-width:46px;padding:0 5px}
+}
+@media(orientation:landscape) and (max-height:590px){
+  #home .wrap{width:min(34vw,55vh);top:55%;gap:3vh}
+  #startActions {gap:10px}
+  #home .moreDives {gap:8px}
+  #home .moreDives .link-button {min-height:44px;padding-inline:12px;font-size:15px}
+  #home .moreDives:has(#newGame:not([hidden])) .link-button{font-size:14px;padding-inline:7px}
+  #cavePlay .peekEyes{font-size:12px}
+  #grotto .hint {max-width:calc(100vw - 2*var(--side) - 2*var(--control) - 16px);font-size:clamp(15px,4.8vmin,20px)}
+  #panel[data-page=grottoSetup] .sheet {max-width:700px;gap:9px}
+  #panel .grottoBadge {display:none}
+  #panel .caveReward{width:min(29vw,44vh)}
+}
+@media(orientation:landscape) and (max-height:390px){
+  #panel[data-page=grottoSetup] .select{min-height:54px}
+  #panel[data-page=grottoSetup] .select .icon{display:none}
+  #panel[data-page=grottoSetup] .sheet {padding-block:12px}
+  #panel[data-page=grottoSetup] .fine{font-size:14px}
+  #panel[data-page=grottoSetup] .sheet h2{font-size:21px}
+}
+@media(orientation:landscape) and (max-height:350px){
+  #home .wrap{width:46vh;gap:9px;top:57%}
+  #home .moreDives:has(#newGame:not([hidden])) #cavePlay .peekEyes {display:none}
+  #home .moreDives:has(#newGame:not([hidden])) .link-button{font-size:13px}
+}
+[data-motion=low] :is(#grotto,#home,#caveDoor,#panel) :is(.peekEyes i,.eyeShine,#visitor,#guideRing,#cavePing),
+[data-motion=low] #caveDoor::before,[data-motion=low] #caveLamp::after {animation:none!important;transition:none}
+[data-motion=low] #grotto[data-stage=found][data-mode=explorer][data-kind=octopus][data-spot=rock] #visitor{filter:hue-rotate(181deg) saturate(1.2)}
+[data-motion=low] #grotto[data-stage=found][data-mode=explorer][data-kind=octopus][data-spot=sand] #visitor{filter:sepia(.96) saturate(1.66)}
+
+#panel .caveLink {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+#panel .caveLink .icon {fill:#ffdd6a}

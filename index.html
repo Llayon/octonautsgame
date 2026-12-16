@@ -7,24 +7,26 @@
   <meta name="theme-color" content="#023d66">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="gaming">
-  <meta name="description" content="Семейная игра для детей 3–7 лет. Дайте сигнал из батискафа «Буль» и помогите морскому коньку удержаться в течении.">
+  <meta name="description" content="Семейная игра для детей 3–7 лет. Помогите морскому коньку и посветите в грот фонариком батискафа «Буль».">
   <meta property="og:title" content="Домашний океан">
-  <meta property="og:description" content="Первая экспедиция батискафа «Буль». Где у морского конька якорь?">
+  <meta property="og:description" content="Кто прячется в подводном гроте? Ищите обитателей с фонариком батискафа «Буль».">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/cover.webp">
-  <title>Домашний океан — живой рельеф</title>
+  <title>Домашний океан — тайны грота</title>
   <link rel="icon" href="assets/friend.webp" type="image/webp">
   <link rel="stylesheet" href="ocean.css">
   <link rel="stylesheet" href="seabed.css?v=lagoon1">
+  <link rel="stylesheet" href="grotto.css?v=cove1">
   <script defer src="icons.js"></script>
   <script defer src="water.js"></script>
-  <script defer src="instruments.js?v=cam2"></script>
+  <script defer src="instruments.js?v=cove1"></script>
   <script defer src="terrain.js?v=06b"></script>
-  <script defer src="reef.js?v=06b"></script>
+  <script defer src="reef.js?v=cove1"></script>
   <script defer src="habitats.js?v=lagoon1"></script>
   <script defer src="seabed.js?v=lagoon1"></script>
-  <script defer src="sonar.js?v=lagoon1"></script>
-  <script defer src="game.js?v=lagoon1"></script>
+  <script defer src="grotto.js?v=cove1"></script>
+  <script defer src="sonar.js?v=cove1"></script>
+  <script defer src="game.js?v=cove1"></script>
 </head>
 <body>
   <!-- Full-screen game. The ocean, golden sub and cream wordmark set the palette. -->
@@ -51,7 +53,12 @@
           <button type="button" class="action gold play" id="play" data-do="setup">
             <span data-icon="Play"></span><span id="playText">Играть</span>
           </button>
-          <button type="button" class="link-button" id="newGame" data-do="new" hidden>Начать заново</button>
+          <div class="moreDives">
+            <button type="button" class="link-button" id="newGame" data-do="new" hidden>Начать заново</button>
+            <button type="button" class="link-button" id="cavePlay" data-do="grotto">
+              <span class="peekEyes" aria-hidden="true"><i></i><i></i></span>Кто в гроте?
+            </button>
+          </div>
         </div>
       </div>
       <div class="toolbar">
@@ -65,6 +72,9 @@
       </div>
     </section>
     <section id="dive" aria-label="Экспедиция" hidden>
+      <button type="button" id="caveDoor" data-do="enterCave" aria-label="Посветить в грот" hidden>
+        <span class="peekEyes" aria-hidden="true"><i></i><i></i></span>
+      </button>
       <div id="actors" tabindex="-1" role="group" aria-labelledby="line">
         <svg id="trails" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" hidden></svg>
         <img id="reef" src="assets/reef.webp" alt="" draggable="false" hidden>
@@ -106,6 +116,33 @@
         <div id="echoState" role="status" aria-live="polite" aria-atomic="true"></div>
       </div>
       <button type="button" class="glass answer" id="answer" data-do="answer" hidden>Узнать ответ</button>
+    </section>
+    <section id="grotto" aria-label="Поиск с фонариком" hidden>
+      <div id="grottoField" role="group" aria-labelledby="caveLine" tabindex="-1">
+        <div id="rockscape" aria-hidden="true"></div>
+        <div id="glints" aria-hidden="true"></div>
+        <button type="button" id="hideout" aria-label="Посветить на обитателя грота" hidden>
+          <span class="nest"></span>
+          <img id="visitor" alt="" draggable="false">
+          <span class="eyeShine" aria-hidden="true"></span>
+          <span class="eyeShine" aria-hidden="true"></span>
+        </button>
+        <canvas id="torchFx" width="1" height="1" aria-hidden="true"></canvas>
+        <span id="cavePing" aria-hidden="true"></span>
+        <span id="guideRing" aria-hidden="true" hidden></span>
+      </div>
+      <div class="visor" aria-hidden="true"></div>
+      <div class="toolbar">
+        <button type="button" class="glass circle" data-do="pause" aria-label="Пауза"><span data-icon="Pause"></span></button>
+        <button type="button" class="hint" id="caveHint" data-do="hint" aria-label="Подсказка">
+          <span data-icon="Lightbulb"></span><span id="caveLine" aria-live="polite"></span>
+        </button>
+        <button type="button" class="glass circle" data-do="sound" aria-label="Выключить звук"><span data-icon="Volume2"></span></button>
+      </div>
+      <button type="button" id="caveLamp" data-do="lamp" aria-label="Включить фонарик">
+        <span class="lens"><span data-icon="Lightbulb"></span></span>
+      </button>
+      <div id="grottoCount" role="img" hidden><i></i><i></i></div>
     </section>
   </main>
   <dialog id="panel" aria-labelledby="heading">

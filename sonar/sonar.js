@@ -21,15 +21,32 @@
     }catch{assets=null;}
   }
   const current=r=>run===r&&!document.hidden&&r.enabled;
+  // The old mission shares this reader but has no interactive entrance.
+  const entrance=window.BulGrotto&&$("caveDoor");
+  function door(box){
+    if(!entrance)return;
+    entrance.hidden=!box;
+    if(!box){entrance.removeAttribute("style");return;}
+    Object.assign(entrance.style,{
+      left:(box.x+box.w/2)*100+"%",top:(box.y+box.h/2)*100+"%",
+      width:box.w*100+"%",height:box.h*100+"%"
+    });
+  }
   const header=(r,state,text,areas)=>{
     if(!current(r))return;
     if(r.prep){r.prep(state,text);return;}
     if(!controls(r)){hide();return;}
+    door(state==="shown"&&areas?.includes(6)?r.frame?.habitat.cave:null);
     if(dock.dataset.status!==state)dock.dataset.status=state;
     if(text!==label.textContent){
       label.replaceChildren();
       if(areas)for(const id of areas.slice(0,3)){
-        const span=document.createElement("span");
+        const link=id===6&&!!entrance;
+        const span=document.createElement(link?"button":"span");
+        if(link){
+          span.type="button";span.dataset.do="enterCave";
+          span.setAttribute("aria-label","Открыть грот с фонариком");
+        }
         span.className="mark mark-"+id;
         span.textContent=titles[id];
         label.append(span);
@@ -45,6 +62,8 @@
     app.toggleAttribute("data-sonar",true);
   };
   function hide(){
+    door(null);
+    label.removeAttribute("aria-label");
     dock.hidden=true;again.hidden=true;
     app.removeAttribute("data-sonar");
     label.replaceChildren();
@@ -54,6 +73,7 @@
     clearTimeout(r.checkTimer);
     r.cancelPaint?.();r.cancelPaint=null;
     r.frame?.mask.fill(0);r.frame?.habitat.surface.fill(0);r.frame=null;
+    door(null);
     delete layer.dataset.features;
     r.reference=null;
     delete app.dataset.map;delete app.dataset.grounded;

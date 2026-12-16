@@ -46,6 +46,11 @@
     }else if(effect==="pop"){
       note(480,1340,.17);
       note(240,730,.18,.1);
+    }else if(effect==="switch"){
+      note(280,490,.09,0,.2,"triangle");
+      note(740,1480,.29,.04,.14);
+    }else if(effect==="found"){
+      [523,659,784,1047].forEach((f,i)=>note(f*.84,f,.36,i*.09,.13));
     }else if(effect==="motor"){
       note(87,132,2.1,0,.22,"triangle");
       note(94,145,1.8,.14,.13);
@@ -197,6 +202,7 @@
       return "Камера не включилась. Возможно, она занята.";
     }
   }
+  let onTilt=null;
   function point(x,y) {
     const clamp=n=>Math.min(.95,Math.max(.05,n));
     const a=clamp(x),b=clamp(y);
@@ -219,10 +225,13 @@
     if(!reference)reference={heading,pitch};
     const delta=heading-reference.heading;
     const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
-    point(.5+turn*1.15,.5-(pitch-reference.pitch)*1.12);
+    // A close-up can use the same permission and calibration as the main dive.
+    const aim=onTilt||point;
+    aim(.5+turn*1.15,.5-(pitch-reference.pitch)*1.12);
   }
-  function monitor(active) {
+  function monitor(active,callback=null) {
     orientation=active;
+    onTilt=active?callback:null;
     reference=null;
     window.removeEventListener("deviceorientation",tilt);
     if(active) window.addEventListener("deviceorientation",tilt);
