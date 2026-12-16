@@ -6,16 +6,17 @@
   <meta name="theme-color" content="#023d66">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="gaming">
-  <meta name="description" content="Семейная игра для детей 3–7 лет. Помогите морскому коньку и посветите в грот фонариком батискафа «Буль».">
+  <meta name="description" content="Семейная игра для детей 3–7 лет. Помогите раку-отшельнику подобрать раковину, отыщите конька и посветите фонариком в грот.">
   <meta property="og:title" content="Домашний океан">
-  <meta property="og:description" content="Кто прячется в подводном гроте? Ищите обитателей с фонариком батискафа «Буль».">
+  <meta property="og:description" content="Рак-отшельник вырос. Поможем ему найти новую раковину на морском дне?">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/cover.webp">
-  <title>Домашний океан — тайны грота</title>
+  <title>Домашний океан — Дом на вырост</title>
   <link rel="icon" href="assets/friend.webp" type="image/webp">
   <link rel="stylesheet" href="ocean.css">
   <link rel="stylesheet" href="seabed.css?v=lagoon1">
   <link rel="stylesheet" href="grotto.css?v=cove2">
+  <link rel="stylesheet" href="shell.css?v=home1">
   <script defer src="icons.js"></script>
   <script defer src="water.js"></script>
   <script defer src="instruments.js?v=cove1"></script>
@@ -24,9 +25,11 @@
   <script defer src="habitats.js?v=lagoon1"></script>
   <script defer src="seabed.js?v=lagoon1"></script>
   <script defer src="grotto-previews.js?v=cove2"></script>
-  <script defer src="grotto.js?v=cove3"></script>
-  <script defer src="sonar.js?v=cove1"></script>
-  <script defer src="game.js?v=cove2"></script>
+  <script defer src="shell-previews.js?v=home1"></script>
+  <script defer src="grotto.js?v=home1"></script>
+  <script defer src="shell.js?v=home1"></script>
+  <script defer src="sonar.js?v=home1"></script>
+  <script defer src="game.js?v=home1"></script>
 </head>
 <body>
   <!-- Full-screen game. The ocean, golden sub and cream wordmark set the palette. -->
@@ -50,13 +53,18 @@
       <div class="wrap">
         <h1><img class="wordmark" src="assets/logo.webp" alt="Домашний океан" width="1280" height="655" draggable="false"></h1>
         <div id="startActions">
-          <button type="button" class="action gold play" id="play" data-do="setup">
-            <span data-icon="Play"></span><span id="playText">Играть</span>
-          </button>
+          <div class="mainDive">
+            <button type="button" class="action gold play" id="play" data-do="setup">
+              <span data-icon="Play"></span><span id="playText">Играть</span>
+            </button>
+            <button type="button" class="glass circle" id="newGame" data-do="new" aria-label="Начать заново" title="Начать заново" hidden><span data-icon="RotateCcw"></span></button>
+          </div>
           <div class="moreDives">
-            <button type="button" class="link-button" id="newGame" data-do="new" hidden>Начать заново</button>
             <button type="button" class="link-button" id="cavePlay" data-do="grotto">
               <span class="peekEyes" aria-hidden="true"><i></i><i></i></span>Кто в гроте?
+            </button>
+            <button type="button" class="link-button" id="shellPlay" data-do="shell" hidden>
+              <img alt="" draggable="false">Дом на вырост
             </button>
           </div>
         </div>
@@ -99,6 +107,14 @@
         </button>
         <button type="button" id="bubble" data-do="bubble" aria-label="Выбрать пузырь" hidden><i class="single-orb"></i></button>
         <button type="button" id="grass" data-do="grass" aria-label="Показать морскую траву" hidden><img src="assets/grass.webp" alt="" draggable="false"></button>
+      </div>
+      <div id="shellField" role="group" aria-labelledby="line" tabindex="-1" hidden>
+        <button type="button" data-do="shellCall" id="crab" aria-label="Позвать рака-отшельника"><img alt="" draggable="false"></button>
+        <button type="button" data-do="spiral" id="spiral" aria-label="Маленькая полосатая раковина" hidden><img alt="" draggable="false"></button>
+        <button type="button" data-do="opal" id="opal" aria-label="Большая пустая раковина со звездой" hidden><img alt="" draggable="false"></button>
+        <button type="button" data-do="snail" id="snail" aria-label="Раковина с улиткой" hidden><img alt="" draggable="false"></button>
+        <div id="leftShell" aria-hidden="true" hidden><img alt="" draggable="false"></div>
+        <div id="newhome" aria-hidden="true" hidden><img alt="" draggable="false"></div>
       </div>
       <div class="visor" aria-hidden="true"></div>
       <div class="toolbar">

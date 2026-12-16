@@ -365,12 +365,12 @@
     guest.hidden=true;ring.hidden=true;
     $("cavePing").classList.remove("ripple");
   }
-  function start({kind,mode,tilt,side,image,still,found}){
+  function start({kind,mode,tilt,side,image,portrait=kind,still,found}){
     stop();
     const r=run={kind,mode,tilt,side,still,found,stage:"off",round:0,paused:false,
       more:mode==="explorer"&&kind==="octopus",finger:null,manualUntil:0,blockLamp:0,raf:0};
     root.hidden=false;root.dataset.kind=kind;root.dataset.mode=mode;
-    illustrate(visitor,kind,image);
+    illustrate(visitor,portrait,image);
     setStage(r,"off");layout(r,true);speak(r);
     lamp.focus({preventScroll:true});
   }

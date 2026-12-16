@@ -97,7 +97,7 @@
       (sonar?.supported?segment("sample","Фото","Images",sampleOn):"")+
       (secure?segment("camera","Камера","Camera",wantCamera):"")+"</div>";
     let field="";
-    const canChoose=demo&&["signal","route","help"].includes(state.step);
+    const canChoose=demo&&!quest&&["signal","route","help"].includes(state.step);
     if(drawing&&canChoose){
       field='<div class="variants"><p class="fine">Риф на рисунке</p>'+
         '<div class="segments" role="group" aria-label="Где будет риф">'+
@@ -109,11 +109,13 @@
         scanOn?"Сам распознаёт комнату при поворотах. Кадры остаются на устройстве. 18 МБ.":"Только декорация у края экрана. Без распознавания.");
     }else if(sampleOn){
       const room=photoScene==="playroom";
+      const photoNote=quest?(room?"Детская с окном и ковром.":"Гостиная со столиком.")+" Карта дна готова. Камера не нужна.":
+        room?"Пример с окном и ковром. Без камеры, около 19 МБ.":"Фото со столиком и креслом. Без камеры, около 21 МБ.";
       field='<div class="variants"><div class="segments" role="group" aria-label="Комната для пробы">'+
         segment("living","Гостиная","",!room)+segment("playroom","Детская","",room)+'</div>'+
-        '<p class="fine">'+(room?"Пример с окном и ковром. Без камеры, около 19 МБ.":"Фото со столиком и креслом. Без камеры, около 21 МБ.")+'</p></div>';
+        '<p class="fine">'+photoNote+'</p></div>';
     }
-    if(full&&usesSonar()&&!["lock","moving"].includes(state.step)){
+    if(full&&usesSonar()&&!(sampleOn&&quest)&&(quest||!["lock","moving"].includes(state.step))){
       field+='<div class="prepare">'+btn("prepare","Подготовить сонар","Radio")+
         '<span id="prepStatus" role="status">Камера выключена</span></div>';
     }
@@ -128,12 +130,12 @@
     el.disabled=status!=="error";
     el.innerHTML=icon(status==="ready"?"Check":"Radio")+
       (status==="ready"?"Сонар готов":status==="error"?"Повторить":"Готовлю сонар");
-    $("prepStatus").textContent=status==="ready"?"Можно дать сигнал":text;
+    $("prepStatus").textContent=status==="ready"?(quest?"Можно позвать рака":"Можно дать сигнал"):text;
     sheet.querySelector('[data-do="begin"]').innerHTML=icon("Play")+
       (status!=="ready"?"Играть сразу":resuming?"Продолжить":"Погрузиться");
   }
   function prepare(){
-    if(page!=="setup"||!usesSonar())return;
+    if(page!=="setup"||!usesSonar()||(sampleOn&&quest))return;
     sonar.prepare(source(),(status,text)=>{
       if(page!=="setup")return;
       preparation={status,text};
@@ -177,6 +179,7 @@
   function rest(keepWarm=false){
     cancel();
     preparation=null;
+    if(phase==="shell"){shell?.stop();$("dive").hidden=true;}
     if(!keepWarm)sonar?.stop();
     reef.reset();
     device.close();
@@ -223,6 +226,7 @@
     $("cavePlay").hidden=!grotto;
     rest();
     dismiss();
+    quest=null;
     app.dataset.scene=phase="home";
     delete app.dataset.mirror;
     $("home").hidden=false;
@@ -243,6 +247,7 @@
   }
   function setup(){
     water.pause();
+    if(quest){shellSetup();return;}
     const options=modeChoices(state.mode);
     const current=`<p>${state.mode==="together"?"Вместе · 3–4 года":"Исследователь · 5–7 лет"}</p>`;
     show("setup",resuming?"Вернуться к коньку?":"Кто за штурвалом?",
@@ -273,19 +278,23 @@
   }
   function clearDialog(){
     show("clear","Стереть прогресс?",
-      `<p>Все карточки и незаконченная миссия исчезнут из этого браузера.</p>`+
+      `<p>Все карточки и незаконченные миссии исчезнут из этого браузера.</p>`+
       actions(btn("settings","Отмена"),btn("erase","Стереть","Trash2")),true);
   }
   const fieldGuide={
     horse:{name:"Морской конёк",src:"assets/hold.webp",alt:"Хвост конька обвился вокруг травинки",fact},
     octopus:{name:"Осьминог",src:"assets/octopus.webp",alt:"Осьминог с присосками на щупальцах",
       fact:"Осьминог умеет менять цвет кожи. Рядом с камнями он может стать похожим на камень."},
+    newhome:{name:"Рак-отшельник",src:"assets/newhome.webp",alt:"Рак-отшельник машет клешнёй из большой раковины со звездой",
+      fact:"Рак-отшельник вырос и нашёл пустую раковину побольше. Если увидим раковину на берегу, оставим её для других раков."},
     hermit:{name:"Рак-отшельник",src:"assets/hermit.webp",alt:"Рак-отшельник выглядывает из полосатой раковины",
       fact:"Рак-отшельник прячет мягкое брюшко в пустой раковине улитки. Когда вырастет, подыщет раковину побольше."}
   };
+  const cardKey=id=>id==="hermit"&&shellBook?.moved?"newhome":id;
   const portrait=key=>key!=="horse"&&grotto?.illustrate?
     'data-portrait="'+key+'"':'src="'+fieldGuide[key].src+'"';
   function bookCard(key,label){
+    key=cardKey(key);
     const c=fieldGuide[key];
     return '<div class="entry">'+icon("BookOpen")+label+'</div>'+
       '<img class="reward'+(key==="horse"?"":" caveReward")+'" '+portrait(key)+' alt="'+c.alt+'">'+
@@ -296,7 +305,7 @@
     const available=["horse","octopus","hermit"].filter(id=>id==="horse"?data.discovered:finds[id]);
     if(!available.length){
       show("journal","Журнал открытий",
-        badge("BookOpen")+'<p>Помоги морскому коньку или найди обитателей грота. Здесь появятся их карточки.</p>'+
+        badge("BookOpen")+'<p>Помоги коньку, загляни в грот или подбери раковину. Здесь появятся их карточки.</p>'+
         progressNote()+actions(primary("setup",data.saved?"Продолжить":"Играть"),grotto?btn("grotto","Кто в гроте?","Lightbulb"):""),true);
       return;
     }
@@ -304,17 +313,84 @@
     const label=finished?"Открытие в журнале":"Журнал открытий";
     const tabs=!finished&&available.length>1?'<div class="speciesTabs" role="group" aria-label="Обитатели океана">'+
       available.map(id=>'<button type="button" aria-pressed="'+(id===selected)+'" data-do="'+id+'" aria-label="'+
-        fieldGuide[id].name+'"><img alt="" '+portrait(id)+'></button>').join("")+'</div>':"";
+        fieldGuide[id].name+'"><img alt="" '+portrait(cardKey(id))+'></button>').join("")+'</div>':"";
     const invitation=state.mode==="together"?"Согнём пальчик, как конёк сгибает хвостик?":"Как ты назовёшь нашего конька?";
     show(finished?"finish":"journal",fieldGuide[selected].name,
       bookCard(selected,label)+tabs+
       (finished?'<p class="fine">'+invitation+'</p>':"")+progressNote()+
       (finished?actions(primary("again","Ещё раз","RotateCcw"),homeButton())+
-        (grotto?btn("grotto","Кто в гроте?","Lightbulb","minor caveLink"):""):btn("close","Готово","Check")),!finished);
+        (grotto?btn("grotto","Кто в гроте?","Lightbulb","minor caveLink"):""):actions(btn("close","Готово","Check"),selected==="hermit"?shellLink():"")),!finished);
     if(finished) {
       sound.play("win");
       sound.say("Держится хвостиком! "+fact+" "+invitation,720);
-    }else if(key)sound.say(fieldGuide[selected].name+". "+fieldGuide[selected].fact,210);
+    }else if(key)sound.say(fieldGuide[selected].name+". "+fieldGuide[cardKey(selected)].fact,210);
+  }
+
+  // A separate checkpoint leaves the seahorse's route and the two visitors
+  // intact. Only the stage and the permutation go into browser storage.
+  const SHELL_KEY="home-ocean-shell-v1";
+  let quest=null,shellBook=window.ShellQuest?.read();
+  const shell=window.ShellQuest?.create({water,sound,sonar,say,still,isPhoto:()=>sampleOn,save:saveShell,complete:shellResult});
+  if(shell){
+    try{shellBook=window.ShellQuest.read(JSON.parse(localStorage.getItem(SHELL_KEY)||"{}"));}
+    catch{stored=false;}
+    if(shellBook.moved)finds.hermit=true;
+    $("shellPlay").hidden=false;
+  }
+  function saveShell(){
+    if(!quest)return;
+    const {mode,step,order}=quest;
+    if(step==="win"){
+      shellBook.moved=true;shellBook.saved=null;shellBook.turn=(order+1)%3;
+      finds.hermit=true;finds.last="hermit";saveFinds();
+    }else shellBook.saved={mode,step,order};
+    try{localStorage.setItem(SHELL_KEY,JSON.stringify(shellBook));}
+    catch{stored=false;}
+  }
+  function shellLink(){
+    if(!shell)return "";
+    return '<button type="button" class="minor shellLink" data-do="shell">'+
+      '<img alt="" src="'+(window.BulMiniatures?.opal||"assets/opal.webp")+'">'+
+      (shellBook.saved?"Продолжить поиск":shellBook.moved?"Дом на вырост":"Найти новый дом")+'</button>';
+  }
+  function openShell(restart=false){
+    if(!shell)return;
+    const mode=quest?.mode||visit?.mode||data.mode;
+    const back=quest?.back||(visit?.inDive?{board:visit.board,camera:wantCamera,sample:sampleOn,photoScene,scanOn}:null);
+    const saved=!restart&&shellBook.saved;
+    if(!quest){
+      if(visit)home();
+      wantCamera=false;scanOn=true;
+      sampleOn=demoRequested;photoScene=demoRequested?"playroom":"living";demoRequested=false;
+    }
+    quest={mode,step:"call",order:shellBook.turn,...saved,attempts:0,touched:false,back};
+    resuming=!!saved;
+    setup();
+  }
+  function shellSetup(){
+    const age=quest.mode==="together"?"Вместе · 3–4 года":"Исследователь · 5–7 лет";
+    const note=quest.mode==="together"?"Позови рака и покажи ему новый дом.":"Какая из трёх раковин подойдёт раку?";
+    const crew=resuming?'<div class="shellResume"><b>'+age+'</b>'+btn("newShell","Сначала","RotateCcw","minor")+'</div>':modeChoices(quest.mode);
+    show("setup","Дом на вырост",'<div class="crew">'+crew+
+      '<p class="fine">'+note+' Играйте сидя, малышу помогает взрослый.</p></div>'+
+      cameraToggle(true)+progressNote()+primary("begin",resuming?"Продолжить":"Погрузиться"),true);
+    showPreparation();
+  }
+  function shellResult(quiet=false){
+    if(!quest||quest.step!=="win"||page==="shellResult")return;
+    rest();
+    show("shellResult","С новосельем!",
+      bookCard("hermit","Рак-отшельник")+progressNote()+
+      actions(primary("newShell","Ещё раз","RotateCcw"),homeButton())+
+      (quest.back?returnButton(quest.back.camera):""));
+    if(!quiet){sound.play("win");sound.say("С новосельем! "+fieldGuide.newhome.fact,520);}
+  }
+  function leaveShell(){
+    if(!quest?.back)return;
+    const back=quest.back;
+    rest();quest=null;
+    wantCamera=back.camera;sampleOn=back.sample;photoScene=back.photoScene;scanOn=back.scanOn;
+    begin(back.board);
   }
 
   // This short visit is independent of the seahorse checkpoint. The journal
@@ -357,22 +433,22 @@
     app.dataset.scene=phase="grotto";
     const token=epoch;
     const {mode,kind,side}=visit;
-    grotto.start({mode,kind,side,image:fieldGuide[kind].src,tilt,still:still(),found:kind=>{
+    grotto.start({mode,kind,side,portrait:cardKey(kind),image:fieldGuide[cardKey(kind)].src,tilt,still:still(),found:kind=>{
       if(!visit||page||phase!=="grotto"||token!==epoch)return;
       grotto.freeze();sound.hush();
       const first=!finds[kind];
       finds[kind]=true;finds.last=kind;saveFinds();
       const back=visit.inDive?returnButton():homeButton();
       const again=primary("nextGuest",finds.octopus&&finds.hermit?"Ещё в грот":"Кто ещё?","Lightbulb");
-      const animal=fieldGuide[kind];
+      const animal=fieldGuide[cardKey(kind)];
       show("caveResult",animal.name,
         bookCard(kind,first?"Открытие в журнале":"Снова встретились")+progressNote()+
-        actions(again,back));
+        actions(again,back)+(kind==="hermit"?shellLink():""));
       sound.play("win");sound.say(animal.name+". "+animal.fact,520);
     }});
   }
-  function returnButton(){
-    return btn("returnDive",wantCamera?"Вернуться с камерой":"К коньку","ChevronLeft");
+  function returnButton(camera=wantCamera){
+    return btn("returnDive",camera?"Вернуться с камерой":"К коньку","ChevronLeft");
   }
   function leaveCave(){
     if(!visit?.inDive)return;
@@ -390,13 +466,14 @@
   }
   function pause(){
     if(phase==="grotto"){pauseCave();return;}
+    if(quest?.step==="win"){shellResult();return;}
     if(phase==="home"||["lock","moving","finish"].includes(page))return;
     if(page!=="pause")pausedMap=canVisit()?reef.board:null;
     rest();
     show("pause","Пауза",
       badge("Pause")+`<p class="fine">Камера выключена. Миссия ждёт вас.</p>`+cameraToggle(false,true)+
       actions(primary("begin","Продолжить"),homeButton())+
-      (canVisit()?btn("enterCave","Заглянуть в грот","Lightbulb","minor caveLink"):"")+progressNote());
+      (quest?.back?returnButton(quest.back.camera):canVisit()?btn("enterCave","Заглянуть в грот","Lightbulb","minor caveLink"):"")+progressNote());
   }
   function lock(){
     rest();
@@ -426,14 +503,18 @@
   }
   async function begin(former=null){
     pausedMap=null;
-    rest(usesSonar()&&sonar.prepared(source())&&!["lock","moving"].includes(state.step));
-    checkpoint();
-    if(state.step==="lock"){lock();return;}
-    if(state.step==="moving"){moving();return;}
+    rest(usesSonar()&&sonar.prepared(source())&&(quest||!["lock","moving"].includes(state.step)));
+    if(quest){
+      data.mode=quest.mode;save();saveShell();
+    }else{
+      checkpoint();
+      if(state.step==="lock"){lock();return;}
+      if(state.step==="moving"){moving();return;}
+    }
     // Make the scene visible behind the permission dialog for inline video on iOS.
-    app.dataset.scene=phase=state.step;
-    app.toggleAttribute("data-mirror",source()==="illustration"&&illustration==="right"&&!["bay","anchor"].includes(state.step));
-    app.toggleAttribute("data-bay",["bay","anchor"].includes(state.step));
+    app.dataset.scene=phase=quest?"shell":state.step;
+    app.toggleAttribute("data-mirror",!quest&&source()==="illustration"&&illustration==="right"&&!["bay","anchor"].includes(state.step));
+    app.toggleAttribute("data-bay",!quest&&["bay","anchor"].includes(state.step));
     $("home").hidden=true;
     document.querySelector(".skip").hidden=true;
     $("ocean").hidden=false;
@@ -450,9 +531,13 @@
     dismiss();
     $("dive").hidden=false;
     if(usesSonar()){
-      sonar.start(source(),still());
+      sonar.start(source(),still(),quest&&sampleOn?window.ShellQuest.example:null);
     }
-    render("",former);
+    if(quest){
+      water.scene("shell");sonar?.scene("shell");
+      lockedUntil=lastAction+200;
+      shell.start(quest);
+    }else render("",former);
   }
 
 
@@ -501,6 +586,7 @@
     for(const id of ["friend","hold","fish","bubbles","bubble","grass","sonar","answer"])$(id).hidden=!visible.includes(id);
     $("line").textContent=lines[step];
     if(step!=="signal")reef.layout(step,frame,former);
+    sonar?.layerDoor?.();
     $("line").textContent=question();
     sound.say((fromSignal?"Вот морской конёк! ":"")+question(),fromSignal?350:0);
     if(fromSignal&&reef.board?.reef){
@@ -684,6 +770,7 @@
     else if(key==="living"||key==="playroom"){photoScene=key;sampleOn=true;wantCamera=false;}
     else if(["left","right","none"].includes(key))illustration=key;
     else{sampleOn=key==="sample";wantCamera=key==="camera";}
+    if(quest&&!quest.touched)quest.board=null;
     if(page==="pause"){pausedMap=null;pause();}
     else if(page==="lock")lock();
     else if(page==="moving")moving();
@@ -710,6 +797,8 @@
       case "erase":
         data.discovered=false;
         finds.octopus=finds.hermit=false;finds.last="";
+        shellBook=window.ShellQuest?.read();
+        try{localStorage.removeItem(SHELL_KEY);}catch{stored=false;}
         data.saved=null;
         data.mode="together";
         state=startState();
@@ -719,12 +808,18 @@
         break;
       case "journal":journal();break;
       case "horse":case "octopus":case "hermit":if(page==="journal")journal(false,key);break;
+      case "shell":openShell();break;
+      case "newShell":openShell(true);break;
+      case "shellCall":
+        if(phase==="shell"){lockedUntil=performance.now()+230;shell.call();}
+        break;
+      case "opal":case "spiral":case "snail":if(phase==="shell")shell.choose(key);break;
       case "grotto":caveMode=data.mode;caveSetup();break;
       case "caveBegin":enterCave(false);break;
       case "enterCave":enterCave(true);break;
       case "lamp":if(phase==="grotto")grotto.switchOn();break;
       case "caveResume":if(page==="cavePause"){dismiss();grotto.resume(still());}break;
-      case "returnDive":leaveCave();break;
+      case "returnDive":if(quest)leaveShell();else leaveCave();break;
       case "nextGuest":
         if(page==="caveResult"&&visit){
           visit.kind=visit.kind==="hermit"?"octopus":"hermit";
@@ -742,6 +837,7 @@
           sound.unlock();
           sound.play("pop");
           if(!page&&phase==="grotto")grotto.repeat();
+          else if(!page&&quest)shell.repeat();
           else if(!page&&lines[phase])sound.say(question(),270);
         }
         if(page==="settings")settings();
@@ -766,14 +862,14 @@
       }
       case "together":case "explorer":
         if(page==="grottoSetup"){caveMode=key;sound.play("tap");caveSetup();break;}
-        state.mode=key;
+        if(quest)quest.mode=key;else state.mode=key;
         sound.play("tap");
         setup();break;
       case "illustration":case "left":case "right":case "none":
       case "living":case "playroom":
       case "camera":case "sample":case "scanner":changeSource(key);break;
       case "prepare":prepare();break;
-      case "scan":scan();break;
+      case "scan":if(quest)shell.rescan();else scan();break;
       case "retry":wantCamera=true;begin();break;
       case "draw":sampleOn=wantCamera=false;begin();break;
       case "begin":begin();break;
@@ -781,7 +877,7 @@
       case "here":state.step="bay";begin();break;
       case "lock":setStep("lock");break;
       case "move":setStep("moving");break;
-      case "hint":if(phase==="grotto")grotto.guide();else guide();break;
+      case "hint":if(phase==="grotto")grotto.guide();else if(quest)shell.guide();else guide();break;
       case "signal":
         if(phase==="signal")setStep(state.mode==="together"?"help":"route","signal");
         break;
@@ -795,6 +891,7 @@
   // A held finger owns the current target until release. A new mask cannot move it.
   document.addEventListener("pointerdown",e=>{
     if(e.target.closest("#actors button"))++scanToken;
+    if(quest&&e.target.closest("#shellField button"))shell.hold();
   });
   document.addEventListener("click",event=>{
     const button=event.target.closest("button[data-do]");
@@ -810,6 +907,7 @@
     // A second visibility event (iOS pagehide after visibilitychange) must not
     // invalidate the paused search or its completion callback.
     if(phase==="grotto"){if(!page)pauseCave();else sound.hush();return;}
+    if(!page&&quest?.step==="win"){shellResult(true);return;}
     if((!page&&phase!=="home")||page==="request")pause();
     else{
       rest();
@@ -817,12 +915,13 @@
     }
   }
   window.addEventListener("resize",()=>{
+    if(!page&&phase==="shell"){shell.resize();return;}
     if(page||!reef.board||phase==="home")return;
     const {width,height}=$("actors").getBoundingClientRect();
     if(reef.board.width===width&&reef.board.height===height)return;
     ++scanToken;
     if(phase==="travel"){arrive?.();return;}
-    reef.resize();
+    reef.resize();sonar?.layerDoor?.();
     if(phase==="swim"){arrive?.();return;}
     if(phase==="gate"&&!reef.board.gate)swim(reef.selected);
   });
@@ -837,7 +936,11 @@
     if(!page&&phase!=="home")pause();
   });
   home();
-  if(new URLSearchParams(location.search).get("grotto")==="1"){
+  const search=new URLSearchParams(location.search);
+  if(search.get("shell")==="1"){
+    if(shell)openShell();
+    else toast("Раковины не загрузились. Можно поиграть с коньком.");
+  }else if(search.get("grotto")==="1"){
     if(grotto)caveSetup();
     else toast("Грот не загрузился. Можно поиграть с коньком.");
   }

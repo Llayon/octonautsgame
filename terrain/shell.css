@@ -1,0 +1,122 @@
+/* Home. Keep the two short expeditions equally easy to reach with a thumb. */
+.mainDive {display:flex;align-items:center;justify-content:center;gap:12px}
+#newGame {flex:none}
+@media (orientation:portrait) {
+  #home .mainDive:has(#newGame:not([hidden])) #play {
+    min-width:0;font-size:clamp(22px,6.6vw,35px);padding-inline:.91em;
+  }
+}
+@media (orientation:landscape) and (max-width:620px){
+  #home #startActions .mainDive:has(#newGame:not([hidden])) #play {font-size:20px;padding-inline:.74em}
+  #home #startActions .moreDives .link-button {padding-inline:6px}
+  #home #startActions .moreDives .peekEyes {display:none}
+  #home #startActions .moreDives img {width:18px;height:18px}
+  #home #startActions .moreDives {gap:5px}
+}
+#home .moreDives {gap:clamp(7px,1.3vmin,16px)}
+#home .moreDives .link-button {
+  min-height:clamp(49px,6.6vmin,62px);padding:4px .88em;gap:.45em;
+  font-size:clamp(15px,2.28vmin,22px);white-space:nowrap;letter-spacing:-.02em;
+}
+#shellPlay img {height:1.75em;width:1.75em;filter:drop-shadow(0 2px 2px #001825a8)}
+#cavePlay .peekEyes {font-size:.84em}
+#home .moreDives .link-button {background:linear-gradient(165deg,#00678bf2,#003455f2)}
+@media (max-width:460px),(orientation:landscape) and (max-height:500px){
+  #home .moreDives .link-button {font-size:clamp(14px,4vw,16px);min-height:48px;padding-inline:.75em}
+  #home .moreDives {gap:8px}
+  #startActions .mainDive:has(#newGame:not([hidden])) .play {min-width:0;padding-inline:.95em}
+}
+@media (max-width:370px),(orientation:landscape) and (max-width:710px) {
+  #home .moreDives .link-button {font-size:14px;min-height:45px;padding-inline:9px;gap:5px}
+  #home .moreDives {gap:6px}
+  .mainDive {gap:9px}
+}
+@media (max-width:339px),(orientation:landscape) and (max-width:620px){
+  #home .moreDives .link-button {font-size:13px;padding-inline:8px}
+  #home .moreDives .peekEyes {font-size:10px}
+  #shellPlay img {height:1.58em;width:1.58em}
+}
+@media (orientation:landscape) and (max-width:800px){
+  #startActions .mainDive:has(#newGame:not([hidden])) .play {font-size:clamp(20px,3.8vw,26px)}
+}
+#app[data-scene=shell] #interior {
+  background-image:url(assets/shoal.webp),var(--under-shoal,none);
+  background-size:100% 100%;background-color:#109aae;
+}
+#app[data-scene=shell]:not([data-camera],[data-sample]) #blue {
+  background:radial-gradient(ellipse at 50% 50%,transparent 42%,#024c6d22 84%,#003e6c63);
+}
+#app[data-scene=shell] #beam {display:none}
+#app[data-scene=shell][data-shell-locked] #echoAgain {display:none}
+#app[data-scene=shell] #echoState {padding:8px 11px;gap:4px 10px}
+#app[data-scene=shell] .hint {min-height:var(--control)}
+#shellField {position:absolute;inset:0;pointer-events:none;z-index:1;outline:none}
+#shellField>* {
+  position:absolute;translate:-50% -50%;isolation:isolate;border-radius:46%;
+  -webkit-tap-highlight-color:transparent;transition:none;
+}
+#shellField button:enabled {pointer-events:auto}
+#shellField button:active {transform:none}
+#shellField button:active img {filter:brightness(1.13) drop-shadow(0 0 1vmin #fff7be)}
+#shellField button:disabled {opacity:1}
+#shellField img {
+  width:100%;height:100%;object-fit:contain;transform-origin:50% 89%;
+  filter:drop-shadow(0 .7vmin .55vmin #4a2d2850);
+}
+#shellField>*::before,#shellField>*::after {
+  content:"";position:absolute;pointer-events:none;border-radius:50%;z-index:-1;
+}
+#shellField>*::before {
+  inset:81% 0 -7%;background:radial-gradient(ellipse,#512d247a 3%,#48382655 42%,transparent 70%);
+}
+#app:is([data-sample],[data-camera]) #shellField [data-ground=bank]::before {
+  inset:78% -10% -12%;
+  background:radial-gradient(ellipse,#64371ed9 0%,#b07b3eaf 31%,#ffda82eb 52%,#fff5b34d 62%,transparent 71%);
+}
+#shellField #crab {z-index:2}
+#shellField #crab img {animation:beckon 3.8s ease-in-out infinite}
+#shellField[data-step=call] #crab {cursor:pointer}
+#shellField[data-step=choose] #crab img {animation-duration:5.8s}
+#shellField[data-step=win] #crab img {animation:none}
+#shellField #spiral img {position:absolute;width:89%;height:89%;bottom:2%;left:5.5%}
+#shellField #spiral::before {left:8%;right:8%}
+#shellField .glowing::after {
+  inset:-5%;border:3px solid #fffdec;box-shadow:0 0 0 2px #22bfd0a1,0 0 24px #fff68d,
+    inset 0 0 24px #fff674b8;background:radial-gradient(ellipse at 40% 43%,#fffff445 45%,#fff79903 68%);
+  animation:shellRing 2.8s ease-in-out infinite;
+}
+#shellField #newhome img {animation:housewarming .72s cubic-bezier(.15,.83,.3,1.25) both}
+#shellField #leftShell {opacity:.93}
+#shellField[data-step=win] :is(#spiral,#snail) {opacity:.45}
+#shellField[data-step=choose] button:enabled {animation:beach .35s ease-out both}
+@keyframes beckon {
+  0%,55%,100% {transform:rotate(0)}
+  15%,35% {transform:rotate(-4deg) translateY(-2%)}
+  24%,46% {transform:rotate(2deg)}
+}
+@keyframes beach {from{opacity:0}to{opacity:1}}
+@keyframes shellRing {
+  0%,100% {opacity:.95;transform:scale(.97)}
+  50% {opacity:.58;transform:scale(1.05)}
+}
+@keyframes housewarming {
+  from{transform:scale(.66) rotate(-8deg)}
+  to{transform:scale(1) rotate(0)}
+}
+:root[data-motion=low] #shellField *,:root[data-motion=low] #shellField *::after {animation:none!important}
+#panel .shellLink {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+#panel .shellLink img {width:32px;height:32px;object-fit:contain}
+#panel .shellReturn {font-size:clamp(15px,2.1vmin,20px)}
+#panel[data-page=shellResult] .sheet {gap:12px}
+#panel[data-page=shellResult] .reward {width:min(54vw,30vh,252px)}
+#panel .crew .shellResume {display:flex;align-items:center;justify-content:center;gap:12px}
+#panel .shellResume button {min-height:44px}
+@media (orientation:landscape) and (max-height:590px) {
+  #panel[data-page=shellResult] .sheet {gap:8px}
+  #panel[data-page=shellResult] .reward {width:min(29vw,46vh)}
+}
+@media (max-width:355px) {
+  #panel[data-page=shellResult] .sheet {gap:8px}
+  #app[data-scene=shell] .hint {font-size:15px}
+  #app[data-scene=shell] #echoState {font-size:13px}
+}

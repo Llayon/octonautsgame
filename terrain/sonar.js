@@ -8,7 +8,7 @@
   const supported=/^https?:$/.test(location.protocol)&&!!window.Worker&&!!window.WebAssembly&&!!window.OceanFloor&&!!window.SeaHabitats;
   const canvas=(w,h)=>{const a=document.createElement("canvas");a.width=w;a.height=h;return a;};
   const titles=["","Море","Дно","Риф","Свет","Луг","Грот"];
-  const controls=r=>["signal","route","help","bay"].includes(r.phase);
+  const controls=r=>["signal","route","help","bay","shell"].includes(r.phase);
   const auto=r=>current(r)&&!r.prep&&r.ready&&r.loaded&&!r.pending&&!["swim","travel"].includes(r.phase);
   let run=null,serial=0;
   // Some WebKit sessions release worker-only Cache Storage when the last worker
@@ -23,25 +23,41 @@
   const current=r=>run===r&&!document.hidden&&r.enabled;
   // The old mission shares this reader but has no interactive entrance.
   const entrance=window.BulGrotto&&$("caveDoor");
+  // A leaf's transparent hit area can cover the eyes while the artwork still
+  // looks tappable. Lift the small entrance only when every other control
+  // retains a clear centre. The labelled entrance stays available in the dock.
+  function layerDoor(){
+    if(!entrance||entrance.hidden)return;
+    const rect=entrance.getBoundingClientRect();
+    const x=rect.x+rect.width/2,y=rect.y+rect.height/2;
+    const clear=[...document.querySelectorAll("#actors button:not([hidden]):enabled")].every(el=>{
+      const b=el.getBoundingClientRect();
+      if(!b.width||!b.height)return true;
+      return Math.abs(x-b.x-b.width/2)>rect.width/2+Math.min(b.width*.25,32)||
+        Math.abs(y-b.y-b.height/2)>rect.height/2+Math.min(b.height*.25,32);
+    });
+    entrance.style.zIndex=clear?"2":"0";
+  }
   function door(box){
     if(!entrance)return;
     entrance.hidden=!box;
     if(!box){entrance.removeAttribute("style");return;}
     Object.assign(entrance.style,{
       left:(box.x+box.w/2)*100+"%",top:(box.y+box.h/2)*100+"%",
-      width:box.w*100+"%",height:box.h*100+"%"
+      width:box.w*100+"%",height:box.h*100+"%",maxWidth:"4em",maxHeight:"3em"
     });
+    layerDoor();
   }
   const header=(r,state,text,areas)=>{
     if(!current(r))return;
     if(r.prep){r.prep(state,text);return;}
     if(!controls(r)){hide();return;}
-    door(state==="shown"&&areas?.includes(6)?r.frame?.habitat.cave:null);
+    door(r.phase!=="shell"&&state==="shown"&&areas?.includes(6)?r.frame?.habitat.cave:null);
     if(dock.dataset.status!==state)dock.dataset.status=state;
     if(text!==label.textContent){
       label.replaceChildren();
       if(areas)for(const id of areas.slice(0,3)){
-        const link=id===6&&!!entrance;
+        const link=id===6&&!!entrance&&r.phase!=="shell";
         const span=document.createElement(link?"button":"span");
         if(link){
           span.type="button";span.dataset.do="enterCave";
@@ -57,7 +73,7 @@
     const before=r.phase==="signal";
     again.hidden=before;
     again.disabled=state==="reading"||state==="loading";
-    again.setAttribute("aria-label",state==="error"?"Повторить загрузку сонара":"Повторить сканирование");
+    again.setAttribute("aria-label",state==="error"?"Повторить загрузку сонара":r.example?"Разложить раковины на дне":"Повторить сканирование");
     dock.hidden=false;
     app.toggleAttribute("data-sonar",true);
   };
@@ -117,6 +133,16 @@
   }
   function load(r){
     if(r.worker||!current(r))return;
+    if(r.example){
+      if(r.receiving||r.ready)return;
+      r.receiving=true;r.error=false;
+      header(r,"loading","Готовлю фото…");
+      r.example(r.mode).then(frameFor=>{
+        if(!current(r))return;
+        r.receiving=false;r.frameFor=frameFor;r.ready=true;ready(r);
+      }).catch(()=>{r.receiving=false;error(r,"Карта недоступна");});
+      return;
+    }
     r.error=false;r.percent=0;
     header(r,"loading","Готовлю сонар…");
     // Idle watchdog, not a cap on total download time.
@@ -181,8 +207,12 @@
     scene("signal"); // No camera permission or frame capture during preparation.
   }
   function prepared(mode){return !!run?.prep&&run.mode===mode&&!run.error;}
-  function start(mode,reduced){
-    if(!prepared(mode)){create(mode,reduced);return;}
+  function start(mode,reduced,example=null){
+    if(!prepared(mode)){
+      create(mode,reduced);
+      if(run.photo&&example)run.example=example;
+      return;
+    }
     run.prep=null;run.reduced=reduced;
     if(run.photo&&run.loaded){sample.hidden=false;app.setAttribute("data-sample","");}
     if(!run.ready||!run.loaded)header(run,"loading","Готовлю сонар…");
@@ -208,7 +238,10 @@
     if(!r||!current(r)||!controls(r)||r.phase==="signal"||r.prep)return false;
     if(!r.loaded&&r.photo)loadSample(r);
     if(!r.worker)load(r);
-    if(!isReady())return false;
+    if(!isReady()){
+      if(first&&r.example&&!r.error){r.done=done;return true;}
+      return false;
+    }
     if(r.pending){
       if(first)r.done=done;
       return first;
@@ -303,6 +336,10 @@
           settle(r);watch(r);return;
         }
       }
+      if(r.example){
+        showResult(r,r.frameFor(rect));
+        return;
+      }
       const pixels=grab(r,rect,r.side).buffer;
       r.started=performance.now();
       r.pending=++serial;
@@ -370,5 +407,5 @@
   }
   window.addEventListener("resize",resized);
   $("ocean").addEventListener("resize",resized,true);
-  window.RoomSonar={supported,start,stop,scene,request,isReady,prepare,prepared};
+  window.RoomSonar={supported,start,stop,scene,request,isReady,prepare,prepared,layerDoor};
 })();

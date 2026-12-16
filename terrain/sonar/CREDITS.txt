@@ -1,4 +1,4 @@
-Домашний океан · 0.7
+Домашний океан · 0.8
 Сонар Буля
 
 Гостиная
@@ -59,3 +59,12 @@ MIT License, see LICENSE.ort and NOTICE.ort in this directory.
 Значки интерфейса
 
 Lucide. См. ../assets/lucide-license.txt.
+
+Миссия «Дом на вырост»
+
+Рак-отшельник и пустые раковины. Monterey Bay Aquarium, Hermit crab
+https://www.montereybayaquarium.org/animals-the-ocean/animals-a-to-z/hermit-crab
+Иллюстрации для игры созданы с помощью OpenAI ImageGen.
+Для встроенных фото в этой миссии подготовлены карты примеров (examples.json).
+Они рассчитаны локально моделью PP-MobileSeg из этого комплекта по фотографиям
+living.jpg и playroom.webp. При игре с камерой модель обрабатывает текущий вид на устройстве.
