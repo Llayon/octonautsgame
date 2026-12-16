@@ -3,6 +3,8 @@
   "use strict";
   const $=id=>document.getElementById(id);
   const app=$("app"),panel=$("panel"),sheet=$("sheet");
+  // The main Pages link shares the terrain asset directory via <base>.
+  document.querySelector(".skip").href=location.href.split("#")[0]+"#play";
   const sound=window.BulAudio,device=window.BulDevice,water=window.OceanWater;
   const sonar=window.RoomSonar,reef=window.ReefStage;
   let illustration="left",preparation=null,scanToken=0,waiting=0,choiceMade=false,arrive=null;
@@ -84,13 +86,13 @@
         segment("left","Слева","ArrowLeft",illustration==="left")+
         segment("right","Справа","ArrowRight",illustration==="right")+
         segment("none","Без рифа","",illustration==="none")+"</div></div>";
-    }else if(wantCamera&&sonar?.supported&&state.step!=="anchor"){
+    }else if(wantCamera&&sonar?.supported){
       field=toggle("scanner","Сонар комнаты","Radio",scanOn,
-        scanOn?"Один кадр по сигналу. Первая загрузка 18 МБ.":"Без сканирования. Кадры остаются на устройстве.");
+        scanOn?"Находит дно при старте и после поворота. Кадры остаются здесь. 18 МБ.":"Только декорация у края экрана. Без распознавания.");
     }else if(sampleOn){
       field='<p class="fine">Сонар на фото гостиной. Без камеры. При первой загрузке около 21 МБ.</p>';
     }
-    if(full&&usesSonar()&&!["anchor","lock","moving"].includes(state.step)){
+    if(full&&usesSonar()&&!["lock","moving"].includes(state.step)){
       field+='<div class="prepare">'+btn("prepare","Подготовить сонар","Radio")+
         '<span id="prepStatus" role="status">Камера выключена</span></div>';
     }
@@ -232,9 +234,9 @@
   }
   function aboutSonar(){
     show("aboutSonar","Сонар Буля",
-      '<p>Выберите «Фото» или «Камера» и подготовьте сонар. Дайте оранжевый сигнал. Блики покажут стены, песок — пол, зелёное свечение — мебель.</p>'+
-      '<p class="fine">Сонар изучает один кадр на устройстве. Он может ошибаться. Играйте сидя. Для нового сигнала нажмите кнопку с волнами внизу.</p>'+
-      '<p class="fine">Там, где видна мебель, может вырасти риф. Над ним есть проход для конька. На дне ищите траву. Можно играть на рисунке без сонара.</p>'+
+      '<p>Выберите «Камера» и покажите пол. Задержите телефон на месте. Пол и ковёр покроются песком, на стенах появятся блики, а на мебели — бирюзовое свечение.</p>'+
+      '<p class="fine">Сонар проверяет кадр на устройстве при старте, в бухте и после поворота. Игра не сохраняет и не отправляет снимки. Пока сонар ищет пол, песок внизу служит декорацией. Играйте сидя.</p>'+
+      '<p class="fine">Сигнал может открыть риф рядом с мебелью или траву на дне. Кнопка с волнами даёт новый сигнал. Сонар иногда ошибается. Для пробы без камеры выберите «Фото».</p>'+
       '<p class="fine source-credit">Фото «Living room area» · Adele Berenstein · CC BY 2.0. <a href="sonar/CREDITS.txt" target="_blank" rel="noopener noreferrer">Источники и лицензии</a></p>'+
       btn("settings","К настройкам","ChevronLeft"),true);
   }
@@ -296,7 +298,7 @@
     save();
   }
   async function begin(){
-    rest(usesSonar()&&sonar.prepared(source())&&!["lock","moving","anchor"].includes(state.step));
+    rest(usesSonar()&&sonar.prepared(source())&&!["lock","moving"].includes(state.step));
     checkpoint();
     if(state.step==="lock"){lock();return;}
     if(state.step==="moving"){moving();return;}
@@ -415,7 +417,7 @@
         return timely;
       };
       waiting=setTimeout(()=>complete(null),1200);
-      if(!sonar.request(complete))complete(null);
+      if(!sonar.request(complete,true))complete(null);
       return;
     }
     const drawing=source()==="illustration"&&["route","help"].includes(step);

@@ -5,9 +5,11 @@
   const sample=$("sample"),layer=$("echoLayer");
   // Preparation can precede permission. Resolve the current video at capture time.
   const source=r=>r.photo?sample:$("feed");
-  const supported=/^https?:$/.test(location.protocol)&&!!window.Worker&&!!window.WebAssembly;
+  const supported=/^https?:$/.test(location.protocol)&&!!window.Worker&&!!window.WebAssembly&&!!window.OceanFloor;
   const canvas=(w,h)=>{const a=document.createElement("canvas");a.width=w;a.height=h;return a;};
-  const titles=["","Стена","Пол","Мебель"];
+  const titles=["","Стена","Дно","Мебель"];
+  const controls=r=>["signal","route","help","bay"].includes(r.phase);
+  const auto=r=>current(r)&&!r.prep&&r.ready&&r.loaded&&!r.pending&&!["swim","travel"].includes(r.phase);
   let run=null,serial=0;
   // Some WebKit sessions release worker-only Cache Storage when the last worker
   // is terminated on pause. Keep one page handle to the static asset cache.
@@ -22,6 +24,7 @@
   const header=(r,state,text,areas)=>{
     if(!current(r))return;
     if(r.prep){r.prep(state,text);return;}
+    if(!controls(r)){hide();return;}
     if(dock.dataset.status!==state)dock.dataset.status=state;
     if(text!==label.textContent){
       label.replaceChildren();
@@ -48,9 +51,11 @@
     delete dock.dataset.status;
   }
   function stopEffect(r){
-    cancelAnimationFrame(r.raf);
-    clearTimeout(r.checkTimer);clearTimeout(r.fadeTimer);
-    r.raf=0;r.reference=null;
+    clearTimeout(r.checkTimer);
+    r.cancelPaint?.();r.cancelPaint=null;
+    r.frame?.mask.fill(0);r.frame=null;
+    r.reference=null;
+    delete app.dataset.map;delete app.dataset.grounded;
     layer.hidden=true;
     layer.width=layer.height=1;
   }
@@ -60,7 +65,7 @@
     if(current(r))return done?.(frame);
   }
   function disconnect(r){
-    clearTimeout(r.timeout);
+    clearTimeout(r.timeout);clearTimeout(r.next);
     r.worker?.terminate();r.worker=null;r.ready=false;r.pending=0;r.stale=false;
     stopEffect(r);
   }
@@ -83,7 +88,11 @@
   }
   function ready(r){
     if(!current(r)||!r.ready||!r.loaded)return;
-    header(r,"ready",r.phase==="signal"?"Сонар готов":"Дать сигнал");
+    if(r.frame||r.pending)return;
+    header(r,"ready",r.phase==="signal"?"Сонар готов":"Ищу дно…");
+    // A cold start must work even when the child already sent the orange
+    // signal. Only the decor can change once game targets have appeared.
+    schedule(r,r.phase==="signal"?620:100);
   }
   function load(r){
     if(r.worker||!current(r))return;
@@ -141,6 +150,7 @@
   }
   function create(mode,reduced,prep=null){
     stop();
+    window.OceanFloor.prepare();
     const photo=mode==="sample";
     run={mode,photo,loaded:!photo,reduced,enabled:false,pending:0,prep};
     if(photo)loadSample(run);
@@ -160,24 +170,36 @@
     const r=run;
     if(!r)return;
     r.phase=phase;
-    r.enabled=["signal","route","help","bay"].includes(phase);
-    if(!r.enabled){r.done=null;disconnect(r);hide();return;}
+    // The room does not change just because the child tapped a bubble. Keep
+    // the same visible floor through choices and the swim. stop() still runs
+    // on every pause, adult hand-off, camera change and page hide.
+    r.enabled=true;
+    if(!controls(r)){r.done=null;hide();}
     if(!r.error)load(r);
     if(r.ready)ready(r);
-    again.hidden=phase==="signal";
+    again.hidden=phase==="signal"||!controls(r);
   }
   function isReady(){
-    return !!(run&&current(run)&&run.loaded&&run.ready&&!run.pending&&!run.prep);
+    return !!(run&&current(run)&&run.loaded&&run.ready&&!run.prep);
   }
-  function request(done){
+  function request(done,first=false){
     const r=run;
-    if(!r||!current(r)||r.phase==="signal"||r.pending||r.prep)return false;
-    stopEffect(r);
+    if(!r||!current(r)||!controls(r)||r.phase==="signal"||r.prep)return false;
     if(!r.loaded&&r.photo)loadSample(r);
     if(!r.worker)load(r);
-    // Never queue a future frame while the model is loading.
     if(!isReady())return false;
+    if(r.pending){
+      if(first)r.done=done;
+      return first;
+    }
+    clearTimeout(r.next);
     r.done=done;
+    // The opening signal may use a still-current preview. A deliberate rescan
+    // from the dock always takes a fresh reading.
+    if(first&&r.frame&&!changed(r)){
+      settle(r,r.frame);
+      return true;
+    }
     capture(r);
     return true;
   }
@@ -194,193 +216,128 @@
     for(let i=0;i<400;i++)values[i]=(pixels[4*i]+2*pixels[4*i+1]+pixels[4*i+2])/4;
     pixels.fill(0);return values;
   }
+  function different(a,b){
+    let sum=0,outliers=0;
+    for(let i=0;i<a.length;i++){
+      const delta=Math.abs(a[i]-b[i]);
+      sum+=delta;
+      if(delta>39)outliers++;
+    }
+    return sum/a.length>17||outliers>a.length*.16;
+  }
   function changed(r){
     if(!current(r)||crop(r)?.size!==r.rect.size)return true;
     if(r.photo)return false;
     const feed=source(r);
     if(!r.reference||feed.readyState<2||feed.paused||!feed.srcObject?.active)return true;
-    const now=smallView(r);
-    let sum=0,different=0;
-    for(let i=0;i<now.length;i++){
-      const delta=Math.abs(now[i]-r.reference[i]);
-      sum+=delta;
-      if(delta>32)different++;
-    }
-    return sum/now.length>14||different>48;
+    try{return different(smallView(r),r.reference);}catch{return true;}
+  }
+  // At most one inference at a time. A steady scene costs only a tiny motion
+  // check. During a turn, wait for the view to settle before re-running the model.
+  function schedule(r,delay,stabilize=false){
+    clearTimeout(r.next);
+    if(!auto(r))return;
+    let previous;
+    const tick=()=>{
+      if(!auto(r)||r.frame)return;
+      if(stabilize&&!r.photo){
+        try{
+          r.rect=crop(r);
+          if(!r.rect||source(r).readyState<2){r.next=setTimeout(tick,360);return;}
+          const now=smallView(r);
+          const moving=!previous||different(now,previous);
+          previous=now;
+          if(moving){r.next=setTimeout(tick,310);return;}
+        }catch{error(r);return;}
+      }
+      capture(r);
+    };
+    r.next=setTimeout(tick,delay);
+  }
+  function watch(r){
+    if(r.photo)return;
+    const check=()=>{
+      if(!current(r)||r.pending||!r.reference)return;
+      if(changed(r)){moved(r);return;}
+      r.checkTimer=setTimeout(check,230);
+    };
+    clearTimeout(r.checkTimer);
+    r.checkTimer=setTimeout(check,230);
   }
   function capture(r){
+    clearTimeout(r.next);
     r.stale=false;
     try{
+      // Keep the existing paint during a same-view manual refresh.
+      if(r.frame&&changed(r))stopEffect(r);
       const rect=r.rect=crop(r);
-      if(!rect||(!r.photo&&source(r).readyState<2)){header(r,"retry","Повторите сигнал");settle(r);return;}
+      if(!rect||(!r.photo&&source(r).readyState<2)){
+        header(r,"retry","Жду камеру…");settle(r);schedule(r,500,true);return;
+      }
       if(!r.photo){
         r.reference=smallView(r);
         const light=r.reference.reduce((sum,value)=>sum+value,0)/r.reference.length;
         if(light<10||light>249){
-          r.reference=null;header(r,"retry",light<10?"Слишком темно":"Слишком ярко");settle(r);return;
+          header(r,"retry",light<10?"Слишком темно":"Слишком ярко");
+          settle(r);watch(r);return;
         }
       }
       const pixels=grab(r,rect,r.side).buffer;
       r.started=performance.now();
       r.pending=++serial;
-      header(r,"reading",r.photo?"Ищу на фото…":"Держите ровно…");
+      header(r,"reading",r.photo?"Ищу на фото…":"Ищу дно…");
       r.timeout=setTimeout(()=>error(r,"Сонар не ответил"),10000);
       r.worker.postMessage({type:"frame",id:r.pending,pixels},[pixels]);
     }catch{error(r,"Повторите сигнал");}
   }
   function moved(r){
     stopEffect(r);
-    header(r,"retry","Новый сигнал");
+    header(r,"retry",r.photo?"Обновляю…":"Держите ровно…");
     settle(r);
+    const delay=r.photo?180:Math.max(240,(r.started||0)+1450-performance.now());
+    schedule(r,delay,true);
   }
   function showResult(r,data){
-    if((!r.photo&&performance.now()-r.started>3500)||r.stale||changed(r)){
-      r.stale=false;moved(r);return;
-    }
+    if(r.stale||changed(r)){moved(r);return;}
     const mask=new Uint8Array(data.mask),areas=[0,0,0,0];
     for(const id of mask)areas[id]++;
-    const visible=[1,2,3].filter(id=>areas[id]/mask.length>0.018);
-    if(!visible.length){stopEffect(r);header(r,"retry","Не разглядел. Ещё?");settle(r);return;}
-    header(r,"shown",visible.map(i=>titles[i]).join(""),visible);
-    try{
-      // Commit the layout before doing any decorative texture work. Reject stale
-      // readings completely, including their highlights, to avoid a misleading map.
-      if(settle(r,{mask,w:data.w,h:data.h})===false){
-        stopEffect(r);header(r,"ready","Повторите сигнал");return;
-      }
-      if(!current(r))return;
-      reveal(r,data.w,data.h,mask,visible);
-    }finally{mask.fill(0);}
-    if(!r.photo){
-      const check=()=>{
-        if(!current(r)||layer.hidden)return;
-        try{if(changed(r)){moved(r);return;}}catch{moved(r);return;}
-        r.checkTimer=setTimeout(check,165);
-      };
-      r.checkTimer=setTimeout(check,165);
+    const visible=[2,1,3].filter(id=>areas[id]/mask.length>(id===2 ? .01 : .018));
+    const reference=r.reference;
+    stopEffect(r);
+    r.reference=reference;
+    if(!visible.length){
+      mask.fill(0);
+      header(r,"retry",r.photo?"Не разглядел":"Покажите пол");
+      settle(r);watch(r);return;
     }
-    r.fadeTimer=setTimeout(()=>{
-      if(!current(r))return;
-      stopEffect(r);header(r,"ready","Ещё сигнал");
-    },r.photo?10500:6500);
+    const frame=r.frame={mask,w:data.w,h:data.h,visible};
+    // Gameplay can reject a late reading. The corresponding decor can still
+    // be used while this view is current, without touching any target.
+    settle(r,frame);
+    if(!current(r))return;
+    const floor=visible.includes(2);
+    app.dataset.map=floor?"floor":"room";
+    // Auto reads never move a button. If the existing stone already lies on
+    // a verified patch of sand we can remove just the floating support.
+    const board=window.ReefStage?.board;
+    if(floor&&board?.garden&&board.root){
+      const onSand=window.ReefTerrain.floorPatches(frame,board.height)
+        .some(p=>Math.abs(p.x-board.root.x)<1/frame.w&&Math.abs(p.y-board.root.y)<1/frame.h);
+      app.toggleAttribute("data-grounded",onSand);
+    }
+    if(!floor&&!r.photo)header(r,"shown","Покажите пол");
+    else header(r,"shown",visible.map(i=>titles[i]).join(""),visible);
+    r.cancelPaint=window.OceanFloor.reveal(layer,r.rect,frame,!r.reduced&&!r.painted);
+    r.painted=true;
+    watch(r);
   }
   function resized(){
     const r=run;
     if(!r||!r.enabled||!r.rect||r.rect.size===crop(r)?.size)return;
     if(r.pending)r.stale=true;
-    if(!layer.hidden)moved(r);
+    else if(r.frame||r.reference)moved(r);
   }
   window.addEventListener("resize",resized);
   $("ocean").addEventListener("resize",resized,true);
   window.RoomSonar={supported,start,stop,scene,request,isReady,prepare,prepared};
-
-  // A refracted light tile, a sandy bed and a glowing reef. They only contain
-  // procedural artwork, never copies of the camera or the trial photo.
-  let shimmer;
-  function caustics(){
-    if(shimmer)return shimmer;
-    const c=canvas(256,256),ctx=c.getContext("2d"),im=ctx.createImageData(256,256);
-    const tau=Math.PI*2;
-    const hash=(x,y,n)=>{const a=Math.sin(x*11.31+y*73.1+n*9.2)*743.5;return a-Math.floor(a);};
-    for(let j=0;j<256;j++)for(let i=0;i<256;i++){
-      const u=i/256,v=j/256;
-      const x=5*u+.24*Math.cos(tau*v)+.07*Math.sin(tau*(v*3+u));
-      const y=5*v+.16*Math.sin(tau*u)+.09*Math.sin(tau*(u*2-v));
-      let d1=10,d2=10;
-      for(let b=Math.floor(y)-1;b<=Math.floor(y)+1;b++)for(let a=Math.floor(x)-1;a<=Math.floor(x)+1;a++){
-        const dx=a+.15+.7*hash((a+10)%5,(b+10)%5,1)-x;
-        const dy=b+.15+.7*hash((a+10)%5,(b+10)%5,2)-y;
-        const d=dx*dx+dy*dy;
-        if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;
-      }
-      const edge=Math.sqrt(d2)-Math.sqrt(d1),p=(j*256+i)*4;
-      im.data[p]=202;im.data[p+1]=255;im.data[p+2]=247;
-      im.data[p+3]=(130*Math.exp(-32*edge)+70*Math.exp(-9*edge))*(.8+.2*Math.cos(tau*(u+v)));
-    }
-    ctx.putImageData(im,0,0);shimmer=c;return c;
-  }
-  function texture(ctx,type,w,h,m){
-    const gradient=ctx.createLinearGradient(0,0,0,h);
-    const tone=type===1?["#00cded59","#0053a58a"]:type===2?["#dd933989","#ffdb688f"]:["#009b7959","#036a6475"];
-    gradient.addColorStop(0,tone[0]);gradient.addColorStop(1,tone[1]);
-    ctx.fillStyle=gradient;ctx.fillRect(0,0,w,h);
-    if(type===1){
-      for(let i=1;i<=8;i++){
-        const x=i*w/7;
-        ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+.046*w,0);
-        ctx.lineTo(x-.36*h+.014*w,h);ctx.lineTo(x-.36*h-.11*w,h);
-        ctx.closePath();ctx.fillStyle=i%2?"#baffff20":"#8cffef19";ctx.fill();
-      }
-    }
-    if(type===2){
-      ctx.beginPath();ctx.lineWidth=Math.max(1,m/240);
-      for(let y=0;y<h+m*.08;y+=m*.047){
-        for(let x=0;x<=w+7;x+=6){
-          const yy=y+m*(.011*Math.sin(x*19/m+y*7/m)+.006*Math.cos(x*36/m-y*4/m));
-          if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);
-        }
-      }
-      ctx.strokeStyle="#fff6bb75";ctx.stroke();
-      let seed=35;
-      const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647;};
-      for(let i=0;i<950;i++){
-        ctx.beginPath();ctx.arc(w*rand(),h*rand(),(.001+rand()*.003)*m,0,Math.PI*2);
-        ctx.fillStyle=i%3?"#ffed97b3":"#984c1770";ctx.fill();
-      }
-    }
-    if(type!==2){
-      ctx.save();
-      const p=ctx.createPattern(caustics(),"repeat");
-      ctx.globalAlpha=type===1 ? .94 : .35;
-      ctx.scale(m/320,m/(type===1?445:240));ctx.fillStyle=p;
-      ctx.fillRect(0,0,1.1*w*320/m,1.1*h*(type===1?445:240)/m);ctx.restore();
-    }
-  }
-  function reveal(r,mw,mh,mask,visible){
-    const {width,height}=r.rect,k=Math.min(1.75,960/Math.max(width,height));
-    const w=layer.width=Math.ceil(width*k),h=layer.height=Math.ceil(height*k),m=Math.min(w,h);
-    const image=canvas(w,h),out=image.getContext("2d"),light=layer.getContext("2d");
-    const shape=canvas(mw,mh),s=shape.getContext("2d");
-    const part=canvas(w,h),p=part.getContext("2d");
-    for(const id of visible){
-      const cut=s.createImageData(mw,mh);
-      for(let i=0;i<mask.length;i++)if(mask[i]===id)cut.data[i*4+3]=255;
-      s.putImageData(cut,0,0);
-      p.globalCompositeOperation="source-over";p.clearRect(0,0,w,h);
-      texture(p,id,w,h,m);
-      p.globalCompositeOperation="destination-in";p.drawImage(shape,0,0,w,h);
-      out.drawImage(part,0,0);
-    }
-    // Edge lighting on foreground objects against the glowing water.
-    out.beginPath();
-    for(let y=1;y<mh-1;y++)for(let x=1;x<mw-1;x++){
-      const i=y*mw+x;
-      if(mask[i]!==3||!visible.includes(3))continue;
-      if(mask[i-mw]!==3||mask[i-1]!==3||mask[i+1]!==3){
-        out.moveTo((x+.7)*w/mw,(y+.45)*h/mh);
-        out.arc((x+.5)*w/mw,(y+.45)*h/mh,Math.max(1,m/310),0,Math.PI*2);
-      }
-    }
-    out.fillStyle="#aaffd6b8";out.shadowColor="#4effca";out.shadowBlur=6;out.fill();
-    part.width=shape.width=1;
-    layer.hidden=false;
-    const x=w*.5,y=h*.61,rad=Math.hypot(w*.5,h*.61),t0=performance.now();
-    const draw=time=>{
-      if(!current(r)||layer.hidden)return;
-      const f=r.reduced?1:Math.max(0,Math.min(1,(time-t0)/1020));
-      const radius=rad*(1-(1-f)**2);
-      light.clearRect(0,0,w,h);
-      light.save();
-      if(f<1){light.beginPath();light.arc(x,y,radius,0,Math.PI*2);light.clip();}
-      light.drawImage(image,0,0);
-      light.restore();
-      if(f<1){
-        light.lineWidth=m*.008;
-        light.strokeStyle="rgba(173,255,255,"+(.9*(1-f)) +")";
-        light.beginPath();light.arc(x,y,radius,0,Math.PI*2);light.stroke();
-        r.raf=requestAnimationFrame(draw);
-      }else image.width=1;
-    };
-    draw(t0);
-  }
 })();

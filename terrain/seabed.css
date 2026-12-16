@@ -1,0 +1,25 @@
+/* A short illustrated foreground while the scene is being recognised, or
+   when the family chose to play without scanning. It never sets a floor
+   location. A valid reading (even a wall-only one) replaces it entirely. */
+#app:is([data-camera],[data-sample]) #blue::after {
+  content:"";
+  position:absolute;
+  inset:auto 0 0;
+  height:29%;
+  background:linear-gradient(to bottom,#009cbbab,transparent 58%,#18597d3d),
+    url(assets/seabed.webp) center 55% / cover no-repeat,
+    linear-gradient(#1eb6aa,#f7d68c);
+  opacity:.86;
+  -webkit-mask-image:linear-gradient(transparent,#0006 23%,black 59%);
+  mask-image:linear-gradient(transparent,#0006 23%,black 59%);
+  transition:opacity .32s ease-out;
+}
+#app[data-map] #blue::after {opacity:0}
+#app[data-map] .mark-2 {color:#ffe49e}
+#app[data-map] .mark-2::before {box-shadow:0 0 6px #fabe518c}
+@media (orientation:landscape) {
+  #app:is([data-camera],[data-sample]) #blue::after {height:32%;background-position:50% 63%}
+}
+[data-motion=low] #app #blue::after {transition:none}
+/* The stone and its shadow meet the sand without moving the hit area. */
+#app[data-grounded][data-map=floor] :is(#grass,#hold)::before {display:none}
