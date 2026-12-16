@@ -8,7 +8,11 @@
   const sound=window.BulAudio,device=window.BulDevice,water=window.OceanWater;
   const sonar=window.RoomSonar,reef=window.ReefStage;
   let illustration="left",preparation=null,scanToken=0,waiting=0,choiceMade=false,arrive=null;
-  const source=()=>sampleOn?"sample":wantCamera?"camera":"illustration";
+  let photoScene="living";
+  // A shared demo link preselects a built-in scene on the first setup only.
+  // It can never opt into a camera, nor start any download on its own.
+  let demoRequested=!!sonar?.supported&&new URLSearchParams(location.search).get("demo")==="playroom";
+  const source=()=>sampleOn?(photoScene==="playroom"?"playroom":"sample"):wantCamera?"camera":"illustration";
   const usesSonar=()=>sonar?.supported&&(sampleOn||(wantCamera&&scanOn));
   let sampleOn=false,scanOn=true;
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -88,9 +92,12 @@
         segment("none","Без рифа","",illustration==="none")+"</div></div>";
     }else if(wantCamera&&sonar?.supported){
       field=toggle("scanner","Сонар комнаты","Radio",scanOn,
-        scanOn?"Находит дно при старте и после поворота. Кадры остаются здесь. 18 МБ.":"Только декорация у края экрана. Без распознавания.");
+        scanOn?"Сам распознаёт комнату при поворотах. Кадры остаются на устройстве. 18 МБ.":"Только декорация у края экрана. Без распознавания.");
     }else if(sampleOn){
-      field='<p class="fine">Сонар на фото гостиной. Без камеры. При первой загрузке около 21 МБ.</p>';
+      const room=photoScene==="playroom";
+      field='<div class="variants"><div class="segments" role="group" aria-label="Комната для пробы">'+
+        segment("living","Гостиная","",!room)+segment("playroom","Детская","",room)+'</div>'+
+        '<p class="fine">'+(room?"Пример с окном и ковром. Без камеры, около 19 МБ.":"Фото со столиком и креслом. Без камеры, около 21 МБ.")+'</p></div>';
     }
     if(full&&usesSonar()&&!["lock","moving"].includes(state.step)){
       field+='<div class="prepare">'+btn("prepare","Подготовить сонар","Radio")+
@@ -234,9 +241,10 @@
   }
   function aboutSonar(){
     show("aboutSonar","Сонар Буля",
-      '<p>Выберите «Камера» и покажите пол. Задержите телефон на месте. Пол и ковёр покроются песком, на стенах появятся блики, а на мебели — бирюзовое свечение.</p>'+
+      '<p>Выберите «Камера» и задержите телефон. На стенах появится океан, на полу — песок, на мебели — кораллы.</p>'+
+      '<p class="fine">На ковре может вырасти морской луг, на столе открыться грот, а от окна засиять лучи. Для пробы без камеры выберите «Фото» и «Детская».</p>'+
       '<p class="fine">Сонар проверяет кадр на устройстве при старте, в бухте и после поворота. Игра не сохраняет и не отправляет снимки. Пока сонар ищет пол, песок внизу служит декорацией. Играйте сидя.</p>'+
-      '<p class="fine">Сигнал может открыть риф рядом с мебелью или траву на дне. Кнопка с волнами даёт новый сигнал. Сонар иногда ошибается. Для пробы без камеры выберите «Фото».</p>'+
+      '<p class="fine">Сигнал может открыть риф рядом с мебелью или траву на дне. Кнопка с волнами даёт новый сигнал. Сонар иногда ошибается.</p>'+
       '<p class="fine source-credit">Фото «Living room area» · Adele Berenstein · CC BY 2.0. <a href="sonar/CREDITS.txt" target="_blank" rel="noopener noreferrer">Источники и лицензии</a></p>'+
       btn("settings","К настройкам","ChevronLeft"),true);
   }
@@ -543,14 +551,17 @@
     resuming=Boolean(resume&&data.saved);
     state=resuming?{...data.saved}:{...startState(),mode:data.mode};
     wantCamera=false;
-    sampleOn=false;
+    sampleOn=demoRequested;
+    photoScene=demoRequested?"playroom":"living";
+    demoRequested=false;
     scanOn=true;
     setup();
   }
   function changeSource(key){
-    if(key===source())return;
+    if(key===source()||(sampleOn&&(key===photoScene||key==="sample")))return;
     sonar?.stop();preparation=null;
     if(key==="scanner")scanOn=!scanOn;
+    else if(key==="living"||key==="playroom"){photoScene=key;sampleOn=true;wantCamera=false;}
     else if(["left","right","none"].includes(key))illustration=key;
     else{sampleOn=key==="sample";wantCamera=key==="camera";}
     if(page==="pause")pause();
@@ -622,6 +633,7 @@
         sound.play("tap");
         setup();break;
       case "illustration":case "left":case "right":case "none":
+      case "living":case "playroom":
       case "camera":case "sample":case "scanner":changeSource(key);break;
       case "prepare":prepare();break;
       case "scan":scan();break;

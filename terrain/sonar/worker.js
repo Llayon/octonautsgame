@@ -117,32 +117,45 @@ async function load(){
   ort.env.wasm.wasmBinary=undefined;
   postMessage({type:"ready",side:SIDE});
 }
-// ADE20K labels. Only return broad classes useful for the effects. Never emit a person label.
+// Keep the original route mask independent of the optional decorations.
+// Only the following room categories leave the worker. No raw image,
+// unselected class, person label or tensor is sent to the game.
 const group=new Uint8Array(150);
 group[0]=1; // wall
 for(const i of [3,28])group[i]=2; // floor, rug
 for(const i of [7,10,15,19,23,24,30,31,33,35,39,44,45,55,56,57,62,64,69,70,73,75,97,99,110,117,131])group[i]=3;
+// ADE20K zero-based labels. The small second grid reuses the same argmax.
+const feature=new Uint8Array(150);
+feature[8]=4; // windowpane
+feature[28]=5; // rug
+for(const i of [15,33,64])feature[i]=6; // table, desk, coffee table
+feature[23]=7; // sofa
+feature[30]=8; // armchair
+feature[5]=feature[18]=9; // ceiling or curtain, soft continuation of water
 function reduce(logits){
   const [,classes,h,w]=logits.dims,n=h*w,src=logits.data;
   if(classes!==150||!n||n>65536)throw Error("shape");
   const max=new Float32Array(n).fill(-Infinity),second=new Float32Array(n).fill(-Infinity);
-  const mask=new Uint8Array(n);
+  const mask=new Uint8Array(n),details=new Uint8Array(n);
   for(let id=0;id<classes;id++){
     const offset=id*n;
     for(let i=0;i<n;i++){
       const v=src[offset+i];
-      if(v>max[i]){second[i]=max[i];max[i]=v;mask[i]=group[id];}
+      if(v>max[i]){second[i]=max[i];max[i]=v;mask[i]=group[id];details[i]=feature[id];}
       else if(v>second[i])second[i]=v;
     }
   }
   // Suppress close logit ties, then reject isolated one-cell speckles.
-  for(let i=0;i<n;i++)if(max[i]-second[i]<.18)mask[i]=0;
+  for(let i=0;i<n;i++)if(max[i]-second[i]<.18)mask[i]=details[i]=0;
   const clean=mask.slice();
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
     const i=y*w+x,v=mask[i];
     if(v&&mask[i-1]!==v&&mask[i+1]!==v&&mask[i+w]!==v&&mask[i-w]!==v)clean[i]=0;
   }
-  return {mask:clean.buffer,w,h};
+  // Windows and the water backdrop are decorative and never enter the
+  // floor/furniture mask used to place the playable route.
+  for(let i=0;i<n;i++)if(details[i]!==4&&details[i]!==9&&!clean[i])details[i]=0;
+  return {mask:clean.buffer,details:details.buffer,w,h};
 }
 async function infer({pixels,id}){
   const start=performance.now(),n=SIDE*SIDE;
@@ -160,7 +173,7 @@ async function infer({pixels,id}){
   try{
     output=(await session.run({[session.inputNames[0]]:tensor}))[session.outputNames[0]];
     const map=reduce(output);
-    postMessage({type:"result",id,...map,ms:Math.round(performance.now()-start)},[map.mask]);
+    postMessage({type:"result",id,...map,ms:Math.round(performance.now()-start)},[map.mask,map.details]);
   }finally{rgb.fill(0);tensor.dispose();output?.dispose();}
 }
 onmessage=async({data})=>{

@@ -5,9 +5,9 @@
   const sample=$("sample"),layer=$("echoLayer");
   // Preparation can precede permission. Resolve the current video at capture time.
   const source=r=>r.photo?sample:$("feed");
-  const supported=/^https?:$/.test(location.protocol)&&!!window.Worker&&!!window.WebAssembly&&!!window.OceanFloor;
+  const supported=/^https?:$/.test(location.protocol)&&!!window.Worker&&!!window.WebAssembly&&!!window.OceanFloor&&!!window.SeaHabitats;
   const canvas=(w,h)=>{const a=document.createElement("canvas");a.width=w;a.height=h;return a;};
-  const titles=["","Стена","Дно","Мебель"];
+  const titles=["","Море","Дно","Риф","Свет","Луг","Грот"];
   const controls=r=>["signal","route","help","bay"].includes(r.phase);
   const auto=r=>current(r)&&!r.prep&&r.ready&&r.loaded&&!r.pending&&!["swim","travel"].includes(r.phase);
   let run=null,serial=0;
@@ -28,7 +28,7 @@
     if(dock.dataset.status!==state)dock.dataset.status=state;
     if(text!==label.textContent){
       label.replaceChildren();
-      if(areas)for(const id of areas){
+      if(areas)for(const id of areas.slice(0,3)){
         const span=document.createElement("span");
         span.className="mark mark-"+id;
         span.textContent=titles[id];
@@ -53,7 +53,8 @@
   function stopEffect(r){
     clearTimeout(r.checkTimer);
     r.cancelPaint?.();r.cancelPaint=null;
-    r.frame?.mask.fill(0);r.frame=null;
+    r.frame?.mask.fill(0);r.frame?.habitat.surface.fill(0);r.frame=null;
+    delete layer.dataset.features;
     r.reference=null;
     delete app.dataset.map;delete app.dataset.grounded;
     layer.hidden=true;
@@ -89,7 +90,7 @@
   function ready(r){
     if(!current(r)||!r.ready||!r.loaded)return;
     if(r.frame||r.pending)return;
-    header(r,"ready",r.phase==="signal"?"Сонар готов":"Ищу дно…");
+    header(r,"ready",r.phase==="signal"?"Сонар готов":"Изучаю комнату…");
     // A cold start must work even when the child already sent the orange
     // signal. Only the decor can change once game targets have appeared.
     schedule(r,r.phase==="signal"?620:100);
@@ -106,7 +107,7 @@
     watch();
     keepAssets();
     try{
-      const worker=r.worker=new Worker("sonar/worker.js?v=06");
+      const worker=r.worker=new Worker("sonar/worker.js?v=lagoon1");
       const alive=()=>current(r)&&r.worker===worker;
       worker.onerror=e=>{e.preventDefault();if(alive())error(r);};
       worker.onmessageerror=()=>{if(alive())error(r);};
@@ -135,7 +136,7 @@
   function loadSample(r){
     if(r.loadingSample||r.loaded)return;
     r.loadingSample=true;
-    sample.src="sonar/living.jpg";
+    sample.src=r.mode==="playroom"?"sonar/playroom.webp":"sonar/living.jpg";
     sample.decode().then(()=>{
       if(run!==r)return;
       r.loaded=true;r.loadingSample=false;
@@ -151,7 +152,7 @@
   function create(mode,reduced,prep=null){
     stop();
     window.OceanFloor.prepare();
-    const photo=mode==="sample";
+    const photo=mode==="sample"||mode==="playroom";
     run={mode,photo,loaded:!photo,reduced,enabled:false,pending:0,prep};
     if(photo)loadSample(run);
   }
@@ -197,7 +198,7 @@
     // The opening signal may use a still-current preview. A deliberate rescan
     // from the dock always takes a fresh reading.
     if(first&&r.frame&&!changed(r)){
-      settle(r,r.frame);
+      const {mask,w,h}=r.frame;settle(r,{mask,w,h});
       return true;
     }
     capture(r);
@@ -285,7 +286,7 @@
       const pixels=grab(r,rect,r.side).buffer;
       r.started=performance.now();
       r.pending=++serial;
-      header(r,"reading",r.photo?"Ищу на фото…":"Ищу дно…");
+      header(r,"reading",r.photo?"Ищу на фото…":"Изучаю комнату…");
       r.timeout=setTimeout(()=>error(r,"Сонар не ответил"),10000);
       r.worker.postMessage({type:"frame",id:r.pending,pixels},[pixels]);
     }catch{error(r,"Повторите сигнал");}
@@ -305,15 +306,21 @@
     const reference=r.reference;
     stopEffect(r);
     r.reference=reference;
-    if(!visible.length){
+    // Resolve decoration separately. No detail grid is passed to the route
+    // planner. A worker from an earlier version still has a useful base mask.
+    const details=new Uint8Array(data.details||0);
+    const layout={mask,w:data.w,h:data.h,visible};
+    const habitat=window.SeaHabitats.build({...layout,details},r.rect);
+    details.fill(0);
+    if(!habitat.types.length){
       mask.fill(0);
       header(r,"retry",r.photo?"Не разглядел":"Покажите пол");
       settle(r);watch(r);return;
     }
-    const frame=r.frame={mask,w:data.w,h:data.h,visible};
+    const frame=r.frame={...layout,habitat};
     // Gameplay can reject a late reading. The corresponding decor can still
     // be used while this view is current, without touching any target.
-    settle(r,frame);
+    settle(r,layout);
     if(!current(r))return;
     const floor=visible.includes(2);
     app.dataset.map=floor?"floor":"room";
@@ -325,8 +332,12 @@
         .some(p=>Math.abs(p.x-board.root.x)<1/frame.w&&Math.abs(p.y-board.root.y)<1/frame.h);
       app.toggleAttribute("data-grounded",onSand);
     }
-    if(!floor&&!r.photo)header(r,"shown","Покажите пол");
-    else header(r,"shown",visible.map(i=>titles[i]).join(""),visible);
+    const features=[2,6,5,4,3,1].filter(id=>habitat.types.includes(id)||
+      (id===1&&habitat.types.includes(window.SeaHabitats.BACKDROP)));
+    const keys=["","sea","sand","reef","light","meadow","cave"];
+    layer.dataset.features=features.map(id=>keys[id]).join(" ");
+    if(!floor&&!r.photo&&features.length===1&&features[0]===1)header(r,"shown","Покажите пол");
+    else header(r,"shown",features.slice(0,3).map(i=>titles[i]).join(""),features);
     r.cancelPaint=window.OceanFloor.reveal(layer,r.rect,frame,!r.reduced&&!r.painted);
     r.painted=true;
     watch(r);

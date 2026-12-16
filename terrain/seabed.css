@@ -23,3 +23,7 @@
 [data-motion=low] #app #blue::after {transition:none}
 /* The stone and its shadow meet the sand without moving the hit area. */
 #app[data-grounded][data-map=floor] :is(#grass,#hold)::before {display:none}
+.mark-4::before {background:#fff69d}
+.mark-5::before {background:#a6f05e}
+.mark-6::before {background:#caafff}
+#echoState .mark-6 {color:#ebdcff}

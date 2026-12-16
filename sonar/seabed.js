@@ -3,10 +3,14 @@
   // Only game art and the local class grid reach this layer. The <video> stays
   // inline and live underneath it, with the exact same crop as the classifier.
   const canvas=(w,h)=>{const a=document.createElement("canvas");a.width=w;a.height=h;return a;};
-  const source=new URL("assets/seabed.webp",document.currentScript.src);
-  const sand=new Image();
+  const base=document.currentScript.src;
+  const textures=["seabed","lagoon","coral","meadow","grotto"];
+  const art=Object.fromEntries(textures.map(key=>[key,new Image()]));
+  const sand=art.seabed;
   function prepare(){
-    if(!sand.src)sand.src=source.href;
+    // Fetch all game textures together. Network requests do not reveal
+    // which surfaces are present in this particular room.
+    for(const key of textures)if(!art[key].src)art[key].src=new URL("assets/"+key+".webp",base).href;
   }
   let shimmer;
   function caustics(){
@@ -63,7 +67,7 @@
     ctx.scale(w/410,Math.min(w,h)/650);
     ctx.fillStyle=p;ctx.fillRect(0,0,410,h*650/Math.min(w,h));
   }
-  function water(ctx,type,w,h,m){
+  function tint(ctx,type,w,h,m){
     const wall=type===1;
     const g=ctx.createLinearGradient(0,0,0,h);
     g.addColorStop(0,wall?"#00dce787":"#1597af85");
@@ -84,6 +88,91 @@
     ctx.scale(m/320,m/(wall?445:240));ctx.fillStyle=p;
     ctx.fillRect(0,0,1.1*w*320/m,1.1*h*(wall?445:240)/m);
   }
+
+  function cover(ctx,img,x,y,w,h,focus=.5){
+    const scale=Math.max(w/img.naturalWidth,h/img.naturalHeight);
+    const sw=w/scale,sh=h/scale;
+    ctx.drawImage(img,(img.naturalWidth-sw)*.5,(img.naturalHeight-sh)*focus,sw,sh,x,y,w,h);
+  }
+  function lagoon(ctx,w,h,m){
+    if(!art.lagoon.naturalWidth){tint(ctx,1,w,h,m);return;}
+    // Crop around the sunlit surface without stretching narrow fish into
+    // columns on portrait screens or flattening them on landscape screens.
+    const sw=art.lagoon.naturalWidth*Math.min(1,1.34*w/h);
+    const sh=art.lagoon.naturalHeight*Math.min(1,1.34*h/w);
+    ctx.drawImage(art.lagoon,(art.lagoon.naturalWidth-sw)*.51,0,sw,sh,0,0,w,h);
+  }
+  function reef(ctx,w,h,m){
+    if(!art.coral.naturalWidth){tint(ctx,3,w,h,m);return;}
+    // Keep the coral at a consistent scale when a portrait phone turns.
+    const tile=Math.max(m,Math.max(w,h)*.61);
+    const spanX=Math.max(0,w-tile),spanY=Math.max(0,h-tile);
+    ctx.drawImage(art.coral,0,0,tile,tile);
+    if(spanY>0){
+      ctx.save();ctx.translate(0,tile*2);ctx.scale(1,-1);ctx.drawImage(art.coral,0,0,tile,tile);ctx.restore();
+    }
+    if(spanX>0){
+      ctx.save();ctx.translate(tile*2,0);ctx.scale(-1,1);ctx.drawImage(art.coral,0,0,tile,tile);ctx.restore();
+    }
+    const shade=ctx.createLinearGradient(0,0,0,h);
+    shade.addColorStop(0,"#39e0f32b");shade.addColorStop(1,"#00274841");
+    ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+  }
+  function grotto(ctx,w,h,box){
+    if(!box||!art.grotto.naturalWidth)return;
+    const bw=Math.ceil(box.w*w),bh=Math.ceil(box.h*h);
+    const c=canvas(bw,bh),p=c.getContext("2d");
+    p.drawImage(art.grotto,0,0,bw,bh);
+    p.globalCompositeOperation="destination-in";
+    p.scale(bw,bh);
+    const feather=p.createRadialGradient(.5,.5,.36,.5,.5,.56);
+    feather.addColorStop(0,"#000");feather.addColorStop(1,"#0000");
+    p.fillStyle=feather;p.fillRect(0,0,1,1);
+    ctx.drawImage(c,box.x*w,box.y*h);
+    c.width=c.height=1;
+  }
+  // A soft-sided light shaft. Calculate a small alpha map only once, then
+  // aim a few copies from the actual upper part of each recognised window.
+  let shaft;
+  function sunbeam(){
+    if(shaft)return shaft;
+    const c=canvas(96,192),p=c.getContext("2d");
+    const tex=p.createImageData(c.width,c.height);
+    for(let y=0;y<c.height;y++){
+      const v=y/c.height,spread=.065+.94*v;
+      for(let x=0;x<c.width;x++){
+        const d=((x+.5)/c.width*2-1)/spread,k=4*(y*c.width+x);
+        tex.data[k]=255;tex.data[k+1]=253;tex.data[k+2]=201+54*v;
+        tex.data[k+3]=255*Math.exp(-4.2*d*d)*(1-v)**1.35;
+      }
+    }
+    p.putImageData(tex,0,0);shaft=c;return c;
+  }
+  function sunlight(ctx,w,h,m,lights,pane){
+    ctx.save();ctx.globalCompositeOperation="screen";
+    for(const source of lights){
+      const x=source.x*w,y=source.y*h;
+      const r=Math.max(.15*m,Math.min(.5*m,source.w*w*.87+source.h*h*.31));
+      const halo=ctx.createRadialGradient(x,y,0,x,y,r*1.13);
+      halo.addColorStop(0,pane?"#fffeddff":"#fff7b4bd");
+      halo.addColorStop(.21,pane?"#ffedadaa":"#fff4bf72");
+      halo.addColorStop(.54,pane?"#93fff561":"#acf5fe3d");
+      halo.addColorStop(1,"#abf7ff00");
+      ctx.fillStyle=halo;ctx.fillRect(0,0,w,h);
+      const dir=source.x<.5?1:-1;
+      ctx.save();ctx.translate(x,y);
+      const length=Math.min(Math.hypot(w*.8,h*.8),m*1.68);
+      for(const [a,spread,amount] of [[-.20,.095,.15],[.06,.062,.28],[.29,.135,.38],[.53,.04,.22],[.72,.085,.29],[.97,.055,.16]]){
+        ctx.save();ctx.rotate(-dir*a);
+        const reach=length*spread*1.68;
+        ctx.globalAlpha=amount*1.23;
+        ctx.drawImage(sunbeam(),-reach,-r*.05,reach*2,length*1.12);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
   function paint(layer,rect,frame,animate){
     const {w:mw,h:mh,mask,visible}=frame;
     const {width,height}=rect,k=Math.min(2,1152/Math.max(width,height));
@@ -91,20 +180,35 @@
     const image=canvas(w,h),out=image.getContext("2d"),light=layer.getContext("2d");
     const shape=canvas(mw,mh),s=shape.getContext("2d");
     const part=canvas(w,h),p=part.getContext("2d");
-    for(const id of visible){
+    const {surface,types,lights,cave}=frame.habitat;
+    const {WALL,BED,REEF,WINDOW,RUG,TABLE,BACKDROP}=window.SeaHabitats;
+    const bed=visible.includes(2)?bedWindow(mask,mw,mh,w,h):null;
+    const opacity={[WALL]:.79,[BED]:.91,[REEF]:.8,[WINDOW]:.85,[RUG]:.92,[TABLE]:.94,[BACKDROP]:.57};
+    for(const id of types){
       const cut=s.createImageData(mw,mh);
-      for(let i=0;i<mask.length;i++)if(mask[i]===id)cut.data[i*4+3]=255;
+      for(let i=0;i<mask.length;i++)if(surface[i]===id)cut.data[i*4+3]=255;
       s.putImageData(cut,0,0);
       p.clearRect(0,0,w,h);p.save();
-      if(id===2)seabed(p,w,h,bedWindow(mask,mw,mh,w,h));
-      else water(p,id,w,h,m);
+      if(id===WALL||id===WINDOW||id===BACKDROP){
+        lagoon(p,w,h,m);
+        if(lights.length)sunlight(p,w,h,m,lights,id===WINDOW);
+      }else if(id===BED||id===RUG){
+        if(id===RUG&&art.meadow.naturalWidth){
+          cover(p,art.meadow,0,bed.y,w,bed.height);
+          if(bed.y>0)cover(p,art.meadow,0,0,w,bed.y);
+          if(bed.y+bed.height<h)cover(p,art.meadow,0,bed.y+bed.height,w,h-bed.y-bed.height);
+        }else seabed(p,w,h,bed);
+      }else{
+        reef(p,w,h,m);
+        if(id===TABLE)grotto(p,w,h,cave);
+      }
       p.restore();
       p.save();
       p.globalCompositeOperation="destination-in";
       p.imageSmoothingEnabled=true;
       p.drawImage(shape,0,0,w,h);
       p.restore();
-      out.globalAlpha=id===2 ? .91 : 1;
+      out.globalAlpha=opacity[id];
       out.drawImage(part,0,0);
     }
     out.globalAlpha=1;
@@ -148,11 +252,19 @@
   }
   function reveal(layer,rect,frame,animate){
     let cancel=paint(layer,rect,frame,animate);
-    // The local texture can arrive after a cached model.
-    const repaint=()=>{cancel();cancel=paint(layer,rect,frame,false);};
-    if(!sand.complete&&frame.visible.includes(2))sand.addEventListener("load",repaint,{once:true});
+    // Some textures can arrive later than a cached model. Only redraw a
+    // still-visible frame and coalesce simultaneous completions.
+    let raf=0;
+    const repaint=()=>{
+      if(!raf)raf=requestAnimationFrame(()=>{
+        raf=0;cancel();cancel=paint(layer,rect,frame,false);
+      });
+    };
+    const pending=Object.values(art).filter(img=>!img.complete);
+    for(const img of pending)img.addEventListener("load",repaint,{once:true});
     return ()=>{
-      sand.removeEventListener("load",repaint);
+      for(const img of pending)img.removeEventListener("load",repaint);
+      cancelAnimationFrame(raf);
       cancel();
     };
   }
