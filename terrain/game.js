@@ -179,6 +179,7 @@
   function rest(keepWarm=false){
     cancel();
     preparation=null;
+    if(phase==="moor"){moor?.stop();$("dive").hidden=true;}
     if(phase==="shell"){shell?.stop();$("dive").hidden=true;}
     if(!keepWarm)sonar?.stop();
     reef.reset();
@@ -226,7 +227,8 @@
     $("cavePlay").hidden=!grotto;
     rest();
     dismiss();
-    quest=null;
+    quest=mooring=null;
+    $("anchorPlay").hidden=!moor;
     app.dataset.scene=phase="home";
     delete app.dataset.mirror;
     $("home").hidden=false;
@@ -234,7 +236,7 @@
     $("dive").hidden=$("ocean").hidden=true;
     $("playText").textContent=data.saved?"Продолжить":"Играть";
     $("newGame").hidden=!data.saved;
-    document.querySelector(".journal").classList.toggle("has-entry",data.discovered||finds.octopus||finds.hermit);
+    document.querySelector(".journal").classList.toggle("has-entry",data.discovered||finds.octopus||finds.hermit||sparkFound);
     wantCamera=false;
     sampleOn=false;
     scanOn=true;
@@ -282,6 +284,8 @@
       actions(btn("settings","Отмена"),btn("erase","Стереть","Trash2")),true);
   }
   const fieldGuide={
+    spark:{name:"Рыбка Искорка",src:"assets/spark.webp",alt:"Бирюзовая рыбка с золотым хвостом и тремя звёздочками",
+      fact:"У Искорки на боку три звёздочки. Помнишь, где она спряталась?"},
     horse:{name:"Морской конёк",src:"assets/hold.webp",alt:"Хвост конька обвился вокруг травинки",fact},
     octopus:{name:"Осьминог",src:"assets/octopus.webp",alt:"Осьминог с присосками на щупальцах",
       fact:"Осьминог умеет менять цвет кожи. Рядом с камнями он может стать похожим на камень."},
@@ -302,10 +306,10 @@
   }
   function journal(finished=false,key){
     rest();
-    const available=["horse","octopus","hermit"].filter(id=>id==="horse"?data.discovered:finds[id]);
+    const available=["horse","octopus","hermit","spark"].filter(id=>id==="horse"?data.discovered:id==="spark"?sparkFound:finds[id]);
     if(!available.length){
       show("journal","Журнал открытий",
-        badge("BookOpen")+'<p>Помоги коньку, загляни в грот или подбери раковину. Здесь появятся их карточки.</p>'+
+        badge("BookOpen")+'<p>Помоги коньку, загляни в грот или найди Искорку. Здесь появятся карточки твоих друзей.</p>'+
         progressNote()+actions(primary("setup",data.saved?"Продолжить":"Играть"),grotto?btn("grotto","Кто в гроте?","Lightbulb"):""),true);
       return;
     }
@@ -319,11 +323,98 @@
       bookCard(selected,label)+tabs+
       (finished?'<p class="fine">'+invitation+'</p>':"")+progressNote()+
       (finished?actions(primary("again","Ещё раз","RotateCcw"),homeButton())+
-        (grotto?btn("grotto","Кто в гроте?","Lightbulb","minor caveLink"):""):actions(btn("close","Готово","Check"),selected==="hermit"?shellLink():"")),!finished);
+        (grotto?btn("grotto","Кто в гроте?","Lightbulb","minor caveLink"):""):actions(btn("close","Готово","Check"),selected==="hermit"?shellLink():selected==="spark"&&moor?btn("mooring","Где рыбка?","Play"):"")),!finished);
     if(finished) {
       sound.play("win");
       sound.say("Держится хвостиком! "+fact+" "+invitation,720);
     }else if(key)sound.say(fieldGuide[selected].name+". "+fieldGuide[cardKey(selected)].fact,210);
+  }
+
+  // A dive can remember the game step, never a camera frame, a signature or
+  // a room. Returning from a break always starts with a fresh selection.
+  const moor=window.OceanMoor,MOOR_KEY="home-ocean-moor-v1";
+  let mooring=null,sparkFound=false;
+  try{sparkFound=localStorage.getItem(MOOR_KEY)==="1";}catch{stored=false;}
+  function moorSetup(){
+    if(!moor)return;
+    const {demo,mode}=mooring;
+    const directions=demo?(mode==="together"?"Найдите якорь на подушке и поздоровайтесь с Искоркой.":
+      "Разбуди рыбку. Поверни батискаф стрелкой, а потом найди рыбку снова."):
+      (moor.native?"Сядьте рядом. Взрослый держит телефон. Коснитесь пола или дивана. Место забывается на паузе.":
+        "Сядьте рядом. Взрослый держит телефон. Выберите яркий узор на диване или кресле. Игра не сохраняет кадры.");
+    const radar=!demo&&!moor.native&&sonar?.supported?
+      toggle("moorRadar","Сонар комнаты","Radio",mooring.radar,
+        mooring.radar?"Песок на полу, рифы на мебели. 18 МБ.":"Только поиск узора. Можно играть без сонара."):"";
+    const choice=moor.supported?'<div class="segments" role="group" aria-label="Где играть">'+
+      segment("moorDraw","Рисунок","Image",demo)+segment("moorCamera",moor.native?"Камера AR":"Камера","Camera",!demo)+"</div>":"";
+    show("moorSetup",'<span class="moorTitle"><img alt="" src="'+(window.BulMiniatures?.spark||fieldGuide.spark.src)+'">Где рыбка?</span>',
+      modeChoices(mode)+choice+'<p class="fine moorNote">'+directions+'</p>'+radar+
+      primary("moorBegin",demo?"Погрузиться":"Включить камеру",demo?"Play":"Camera"),true);
+  }
+  function openMoor(){
+    if(!moor)return;
+    rest();
+    mooring={mode:mooring?.mode||data.mode,demo:mooring?.demo??!moor.native,radar:mooring?.radar??true,resume:""};
+    moorSetup();
+  }
+  function moorFail(reason){
+    if(phase!=="moor"||!mooring)return;
+    if(moor.resumeStep()==="win"){moorResult(true);return;}
+    mooring.resume=moor.resumeStep()||mooring.resume;
+    rest();
+    show("moorError","Продолжим поиск?",badge(mooring.demo?"Image":"CameraOff")+'<p>'+reason+'</p>'+
+      (mooring.demo?actions(primary("moorBegin","Повторить","RotateCcw"),homeButton()):
+        actions(primary("moorFallback","На рисунке","Image"),btn("moorBegin","Повторить","Camera"))+homeButton()));
+  }
+  async function beginMoor(){
+    if(!mooring)return;
+    rest();
+    const current=epoch;
+    app.dataset.scene=phase="moor";
+    delete app.dataset.mirror;delete app.dataset.bay;
+    $("home").hidden=document.querySelector(".skip").hidden=true;
+    $("ocean").hidden=false;
+    $("dive").hidden=true;
+    if(!mooring.demo){
+      show("request","Включаем камеру",
+        '<p class="fine">Игра ищет тайник на телефоне. Кадры остаются на устройстве.</p>'+
+        actions(btn("moorFallback","Играть на рисунке","Image"),homeButton()));
+      const result=await (moor.native?moor.openNative(reason=>{
+        if(current!==epoch)return;
+        if(reason==="interrupted")pauseMoor();
+        else moorFail(reason);
+      }):device.camera(()=>{if(current===epoch)moorFail("Камера отключилась.");}));
+      if(current!==epoch||result===null)return;
+      if(result){moorFail(result);return;}
+    }
+    dismiss();
+    $("dive").hidden=false;water.scene("moor");lockedUntil=lastAction+200;
+    // The sonar updates only the ocean backdrop. Never infer the landmark
+    // from a decorated frame or wait on the room model to start playing.
+    if(!mooring.demo&&!moor.native&&mooring.radar&&sonar?.supported){
+      sonar.start("camera",still());sonar.scene("moor");
+    }
+    moor.start({...mooring,still:still(),complete:()=>{if(current===epoch)moorResult();},
+      fail:reason=>{if(current===epoch)moorFail(reason);}});
+    mooring.resume="";
+  }
+  function pauseMoor(){
+    if(!mooring||page&&page!=="request")return;
+    if(moor.resumeStep()==="win"){moorResult(true);return;}
+    mooring.resume=moor.resumeStep()||mooring.resume;
+    rest();
+    show("moorPause","Пауза",badge("Pause")+
+      '<p class="fine">'+(mooring.demo?"Начнём с подушки и продолжим поиск.":"Камера выключена. При продолжении выберите тайник ещё раз.")+'</p>'+
+      actions(primary("moorBegin",mooring.demo?"Продолжить":"С камерой",mooring.demo?"Play":"Camera"),homeButton())+
+      (mooring.demo?"":btn("moorChange","Другая комната","DoorOpen","minor")+btn("moorFallback","На рисунке","Image","minor")));
+  }
+  function moorResult(quiet=false){
+    rest();
+    sparkFound=true;
+    try{localStorage.setItem(MOOR_KEY,"1");}catch{stored=false;}
+    show("moorResult","Искорка нашлась!",bookCard("spark","Открытие в журнале")+progressNote()+
+      actions(primary("moorAgain","Ещё раз","RotateCcw"),homeButton()));
+    if(!quiet){sound.play("win");sound.say(fieldGuide.spark.fact,720);}
   }
 
   // A separate checkpoint leaves the seahorse's route and the two visitors
@@ -465,6 +556,7 @@
       (visit.inDive?homeButton():"")+progressNote());
   }
   function pause(){
+    if(phase==="moor"){pauseMoor();return;}
     if(phase==="grotto"){pauseCave();return;}
     if(quest?.step==="win"){shellResult();return;}
     if(phase==="home"||["lock","moving","finish"].includes(page))return;
@@ -778,7 +870,7 @@
   }
   function back(){
     if(page==="clear"||page==="aboutSonar"){settings();return;}
-    if(["setup","settings","journal","grottoSetup"].includes(page)){
+    if(["setup","settings","journal","grottoSetup","moorSetup"].includes(page)){
       home();
       if(restoreFocus?.isConnected)focusOn(restoreFocus);
     }else if(!page&&phase!=="home")pause();
@@ -795,7 +887,8 @@
       case "aboutSonar":aboutSonar();break;
       case "clear":clearDialog();break;
       case "erase":
-        data.discovered=false;
+        data.discovered=sparkFound=false;
+        try{localStorage.removeItem(MOOR_KEY);}catch{stored=false;}
         finds.octopus=finds.hermit=false;finds.last="";
         shellBook=window.ShellQuest?.read();
         try{localStorage.removeItem(SHELL_KEY);}catch{stored=false;}
@@ -807,7 +900,20 @@
         toast("Журнал и прогресс очищены.");
         break;
       case "journal":journal();break;
-      case "horse":case "octopus":case "hermit":if(page==="journal")journal(false,key);break;
+      case "horse":case "octopus":case "hermit":case "spark":if(page==="journal")journal(false,key);break;
+      case "mooring":case "moorAgain":openMoor();break;
+      case "moorDraw":case "moorCamera":mooring.demo=key==="moorDraw";sound.play("tap");moorSetup();break;
+      case "moorRadar":mooring.radar=!mooring.radar;sound.play("tap");moorSetup();break;
+      case "moorFallback":mooring.demo=true;beginMoor();break;
+      case "moorBegin":beginMoor();break;
+      case "moorChange":
+        rest();mooring.resume="";
+        show("moorMove","В другую комнату",
+          '<p>Уберите телефон. Продолжайте, когда все снова сядут.</p><p class="fine">Камера выключена. Выберем новый тайник.</p>'+
+          actions(primary("moorBegin","Мы уже сели","Check"),homeButton()));
+        break;
+      case "moorLeft":case "moorRight":case "moorStill":case "moorTap":case "moorReset":
+        if(!page&&phase==="moor")moor.act(key);break;
       case "shell":openShell();break;
       case "newShell":openShell(true);break;
       case "shellCall":
@@ -836,7 +942,8 @@
         if(!data.quiet){
           sound.unlock();
           sound.play("pop");
-          if(!page&&phase==="grotto")grotto.repeat();
+          if(!page&&phase==="moor")moor.repeat();
+          else if(!page&&phase==="grotto")grotto.repeat();
           else if(!page&&quest)shell.repeat();
           else if(!page&&lines[phase])sound.say(question(),270);
         }
@@ -861,6 +968,7 @@
         break;
       }
       case "together":case "explorer":
+        if(page==="moorSetup"){mooring.mode=key;sound.play("tap");moorSetup();break;}
         if(page==="grottoSetup"){caveMode=key;sound.play("tap");caveSetup();break;}
         if(quest)quest.mode=key;else state.mode=key;
         sound.play("tap");
@@ -877,7 +985,7 @@
       case "here":state.step="bay";begin();break;
       case "lock":setStep("lock");break;
       case "move":setStep("moving");break;
-      case "hint":if(phase==="grotto")grotto.guide();else if(quest)shell.guide();else guide();break;
+      case "hint":if(phase==="moor")moor.guide();else if(phase==="grotto")grotto.guide();else if(quest)shell.guide();else guide();break;
       case "signal":
         if(phase==="signal")setStep(state.mode==="together"?"help":"route","signal");
         break;
@@ -915,6 +1023,7 @@
     }
   }
   window.addEventListener("resize",()=>{
+    if(!page&&phase==="moor"){moor.resize();return;}
     if(!page&&phase==="shell"){shell.resize();return;}
     if(page||!reef.board||phase==="home")return;
     const {width,height}=$("actors").getBoundingClientRect();
@@ -937,7 +1046,10 @@
   });
   home();
   const search=new URLSearchParams(location.search);
-  if(search.get("shell")==="1"){
+  if(search.get("anchor")==="1"||moor?.native){
+    if(moor)openMoor();
+    else toast("Искорка не загрузилась. Можно поиграть с коньком.");
+  }else if(search.get("shell")==="1"){
     if(shell)openShell();
     else toast("Раковины не загрузились. Можно поиграть с коньком.");
   }else if(search.get("grotto")==="1"){

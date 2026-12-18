@@ -7,17 +7,19 @@
   <meta name="theme-color" content="#023d66">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="gaming">
-  <meta name="description" content="Семейная игра для детей 3–7 лет. Помогите раку-отшельнику подобрать раковину, отыщите конька и посветите фонариком в грот.">
+  <meta name="description" content="Семейная игра для детей 3–7 лет. Найдите рыбку у знакомого узора в комнате, подберите раковину, отыщите конька и посветите фонариком в грот.">
   <meta property="og:title" content="Домашний океан">
-  <meta property="og:description" content="Рак-отшельник вырос. Поможем ему найти новую раковину на морском дне?">
+  <meta property="og:description" content="Где спряталась рыбка Искорка? Поверните батискаф и найдите её у раковины.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/cover.webp">
-  <title>Домашний океан — Дом на вырост</title>
+  <title>Домашний океан — Где рыбка?</title>
   <link rel="icon" href="assets/friend.webp" type="image/webp">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/sparkicon.png">
   <link rel="stylesheet" href="ocean.css">
   <link rel="stylesheet" href="seabed.css?v=lagoon1">
   <link rel="stylesheet" href="grotto.css?v=cove2">
   <link rel="stylesheet" href="shell.css?v=home1">
+  <link rel="stylesheet" href="mooring.css?v=reef9">
   <script defer src="icons.js"></script>
   <script defer src="water.js"></script>
   <script defer src="instruments.js?v=cove1"></script>
@@ -27,10 +29,13 @@
   <script defer src="seabed.js?v=lagoon1"></script>
   <script defer src="grotto-previews.js?v=cove2"></script>
   <script defer src="shell-previews.js?v=home1"></script>
+  <script defer src="mooring-previews.js?v=reef9"></script>
   <script defer src="grotto.js?v=home1"></script>
   <script defer src="shell.js?v=home1"></script>
   <script defer src="sonar.js?v=home1"></script>
-  <script defer src="game.js?v=home1"></script>
+  <script defer src="landmark.js?v=reef9"></script>
+  <script defer src="mooring.js?v=reef9"></script>
+  <script defer src="game.js?v=reef9"></script>
 </head>
 <body>
   <!-- Full-screen game. The ocean, golden sub and cream wordmark set the palette. -->
@@ -43,6 +48,7 @@
     </picture>
     <div id="ocean" class="scenery" hidden aria-hidden="true">
       <div id="interior"></div>
+      <img id="moorRoom" alt="" hidden draggable="false">
       <img id="sample" alt="" hidden draggable="false">
       <video id="feed" autoplay playsinline muted disablepictureinpicture hidden></video>
       <div id="blue"></div>
@@ -66,6 +72,9 @@
             </button>
             <button type="button" class="link-button" id="shellPlay" data-do="shell" hidden>
               <img alt="" draggable="false">Дом на вырост
+            </button>
+            <button type="button" class="link-button" id="anchorPlay" data-do="mooring" hidden>
+              <img alt="" draggable="false">Где рыбка?
             </button>
           </div>
         </div>
@@ -116,6 +125,25 @@
         <button type="button" data-do="snail" id="snail" aria-label="Раковина с улиткой" hidden><img alt="" draggable="false"></button>
         <div id="leftShell" aria-hidden="true" hidden><img alt="" draggable="false"></div>
         <div id="newhome" aria-hidden="true" hidden><img alt="" draggable="false"></div>
+      </div>
+      <div id="moorField" role="group" aria-labelledby="line" tabindex="-1" hidden>
+        <button type="button" id="moorPick" aria-label="Выбрать тайник" hidden>
+          <span id="moorAim" aria-hidden="true"></span>
+        </button>
+        <button type="button" id="moorNest" data-do="moorTap" aria-label="Позвать рыбку" hidden>
+          <img class="moorHome" alt="" draggable="false">
+          <img class="moorGuest" alt="" draggable="false">
+          <i class="moorRipple" aria-hidden="true"></i>
+        </button>
+        <div id="moorLost" aria-hidden="true" hidden>
+          <span data-icon="Binoculars"></span>
+        </div>
+        <div id="moorControls">
+          <button type="button" class="glass circle turn" id="moorLeft" data-do="moorLeft" aria-label="Повернуть влево" hidden><span data-icon="ArrowLeft"></span></button>
+          <button type="button" class="glass" id="moorStill" data-do="moorStill" hidden><span data-icon="Hand"></span>Без поворота</button>
+          <button type="button" class="glass" id="moorReset" aria-label="Новый тайник" data-do="moorReset" hidden><span data-icon="RotateCcw"></span>Новый тайник</button>
+          <button type="button" class="glass circle turn" id="moorRight" data-do="moorRight" aria-label="Повернуть вправо" hidden><span data-icon="ArrowRight"></span></button>
+        </div>
       </div>
       <div class="visor" aria-hidden="true"></div>
       <div class="toolbar">

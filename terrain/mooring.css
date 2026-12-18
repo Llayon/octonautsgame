@@ -1,0 +1,176 @@
+/* Four choices in the same footprint as the first home screen. */
+#home .moreDives:has(#anchorPlay:not([hidden])) {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  width:clamp(345px,42vw,610px);gap:clamp(7px,.8vw,11px)
+}
+#home .moreDives:has(#anchorPlay:not([hidden])) .link-button {
+  flex-direction:column;justify-content:center;min-height:clamp(70px,8.5vmin,98px);
+  height:100%;margin:0;gap:4px;padding:5px 3px 7px;border-radius:22px;
+  white-space:normal;text-align:center;text-wrap:balance;
+  letter-spacing:-.02em;font-size:clamp(14px,1.35vw,19px);line-height:1.04
+}
+#home .moreDives #anchorPlay {background:linear-gradient(165deg,#00678bf2,#003455f2)}
+#home .moreDives:has(#anchorPlay:not([hidden])) #cavePlay .peekEyes {
+  display:flex;font-size:1.02em;height:1.9em
+}
+#home .moreDives:has(#anchorPlay:not([hidden])) img {
+  height:1.9em;width:auto;filter:drop-shadow(0 2px 3px #002739);object-fit:contain
+}
+@media (orientation:portrait){
+  #home .moreDives:has(#anchorPlay:not([hidden])) {width:min(calc(100vw - 27px),570px)}
+  #home .moreDives:has(#anchorPlay:not([hidden])) .link-button {
+    font-size:clamp(13px,3.8vw,19px);min-height:clamp(70px,10.4vh,92px)
+  }
+  #home #startActions:has(#anchorPlay:not([hidden])) {gap:clamp(10px,1.5vh,16px);top:82.5%}
+}
+@media (orientation:portrait) and (max-height:620px){
+  #home #startActions:has(#anchorPlay:not([hidden])) {top:81.7%;gap:9px}
+  #home .moreDives:has(#anchorPlay:not([hidden])) .link-button {padding:4px 2px 5px;border-radius:18px;min-height:62px;font-size:13px;gap:2px}
+  #home #startActions:has(#anchorPlay:not([hidden])) #play {min-height:54px;padding-block:.3em .36em}
+}
+@media (orientation:landscape) and (max-width:950px){
+  #home #startActions .moreDives:has(#anchorPlay:not([hidden])) {width:min(43.6vw,355px);gap:6px}
+  #home #startActions .moreDives:has(#anchorPlay:not([hidden])) .link-button {min-height:60px;font-size:clamp(12.5px,1.95vw,15px);border-radius:17px;padding:4px 3px}
+}
+@media (orientation:landscape) and (max-height:400px) {
+  #home #startActions .moreDives:has(#anchorPlay:not([hidden])) .link-button {min-height:56px;gap:2px}
+  #home .wrap:has(#anchorPlay:not([hidden])) {gap:10px;top:56%}
+  #home .wrap:has(#anchorPlay:not([hidden])) h1 {max-width:47vh}
+}
+@media (max-aspect-ratio:6/5) and (orientation:landscape) {
+  #home #startActions .moreDives:has(#anchorPlay:not([hidden])) {width:min(45vw,408px)}
+}
+
+/* Keep the real pattern visible for selection and whenever tracking is lost. */
+#app[data-scene=moor] #echoLayer {opacity:.78;transition:opacity .32s ease}
+#app[data-scene=moor]:has(#moorField[data-step=pick]) #echoLayer {opacity:.23}
+#app[data-scene=moor]:has(#moorField[data-track=lost]) #echoLayer {opacity:.38}
+html[data-motion=low] #app[data-scene=moor] #echoLayer {transition:none}
+#app[data-scene=moor] #beam,#app[data-scene=moor] #interior {display:none}
+#app[data-scene=moor] #moorRoom {object-fit:fill;max-width:none;right:auto;bottom:auto}
+#app[data-scene=moor]:not([data-camera],[data-native]) #blue {
+  background:radial-gradient(ellipse at 50% 49%,transparent 40%,#024c6d14 64%,#003e6c63)
+}
+#app[data-scene=moor]:is([data-camera],[data-native]) #blue {
+  background:linear-gradient(150deg,#00dceb42,#00479924 65%,#032d685e),radial-gradient(ellipse,transparent 30%,#01315161)
+}
+html[data-through],html[data-through] body,
+html[data-through] #app[data-native],html[data-through] #ocean {background:transparent}
+#moorField {position:absolute;inset:0;outline:none;touch-action:none;z-index:2;overflow:hidden}
+#moorField button:active {transform:none}
+#moorField button {touch-action:none}
+#moorPick {position:absolute;inset:0;width:100%;height:100%;outline-offset:-20px}
+#moorAim,#moorLost,#moorNest {position:absolute;translate:-50% -50%;left:50%;top:50%}
+#moorAim {
+  width:clamp(110px,32vmin,260px);aspect-ratio:1;
+  background:radial-gradient(circle,#fffbd7 0 3px,transparent 4px);
+  filter:drop-shadow(0 1px 3px #002d52);pointer-events:none
+}
+#moorAim::after,#moorAim::before {position:absolute;content:"";inset:0;border-radius:32%;border:4px solid #fff9db}
+#moorAim::after {border-color:#ffe76d;inset:6%;border-width:2px;opacity:.76}
+#moorField:not([data-source=demo]) #moorAim::before {
+  clip-path:polygon(0 0,28% 0,28% 27%,72% 27%,72% 0,100% 0,100% 28%,73% 28%,73% 72%,100% 72%,100% 100%,72% 100%,72% 73%,28% 73%,28% 100%,0 100%,0 72%,27% 72%,27% 28%,0 28%)
+}
+#moorField:not([data-source=demo]) #moorAim::after {display:none}
+#moorField[data-source=demo] #moorAim {width:clamp(106px,36vmin,240px);background:none;filter:none}
+#moorField[data-source=demo] #moorAim::before,#moorField[data-source=demo] #moorAim::after {
+  border-radius:100%;box-shadow:0 0 0 2px #188bafad,0 0 14px #fff499,inset 0 0 15px #fff2aa;
+  animation:moorCall 2.4s ease-in-out infinite
+}
+#moorField[data-source=demo] #moorAim::after {animation-delay:-.65s}
+#moorField[data-guide] #moorAim {filter:drop-shadow(0 0 18px #ffec59)}
+#moorNest {
+  width:calc(var(--shoal-size)*var(--near,1));height:calc(var(--shoal-size)*var(--near,1));
+  border-radius:42%;isolation:isolate;outline-offset:3px;transition:none
+}
+#moorNest img {position:absolute;height:auto;filter:drop-shadow(0 4px 6px #002f5070)}
+#moorNest .moorHome {bottom:0;left:34%;width:62%;rotate:6deg}
+#moorNest .moorGuest {width:95%;left:-2%;bottom:41%;z-index:2;transform-origin:70% 70%;animation:moorSwim 3.2s ease-in-out infinite}
+#moorField[data-step=call] .moorHome {bottom:8%;left:7%;width:86%;rotate:0deg}
+#moorField[data-step=call] .moorGuest {display:none}
+#moorField[data-step=win] .moorGuest {animation:moorGreeting .65s ease-out both}
+.moorRipple {
+  position:absolute;display:block;inset:-4%;border:3px solid #fff9ba;border-radius:50%;
+  box-shadow:0 0 0 2px #1caddd7a,0 0 19px #fff59b,inset 0 0 22px #fff393;
+  animation:moorCall 2.7s ease-in-out infinite;z-index:-1
+}
+#moorField:is([data-step=turn],[data-step=return],[data-step=win]) .moorRipple {display:none}
+#moorField[data-guide] .moorRipple {border-width:5px}
+#moorLost {
+  display:grid;place-items:center;width:clamp(82px,20vmin,146px);aspect-ratio:1;border-radius:50%;
+  background:linear-gradient(#003658c9,#00648bcc);border:2px solid #c7ffffc7;
+  box-shadow:inset 0 2px 9px #0e92b7,0 3px 12px #00396966;color:#fff4ab;pointer-events:none
+}
+#moorLost .icon {width:58%;height:58%;animation:moorSwim 3s ease-in-out infinite}
+#moorControls {
+  position:absolute;bottom:calc(var(--bottom) + 6px);left:var(--side);right:var(--side);
+  height:clamp(54px,9vmin,74px);display:flex;align-items:center;justify-content:center;
+  gap:12px;pointer-events:none;z-index:3
+}
+#moorControls button {pointer-events:auto;font-size:clamp(15px,2.4vmin,21px)}
+#moorControls .turn {position:absolute;height:100%;aspect-ratio:1;width:auto}
+#moorControls .turn:disabled {pointer-events:none;opacity:.4}
+#moorControls .turn.lit {color:#033955;background:linear-gradient(#fff29b,#ffbd18);border-color:#fff8ba;box-shadow:0 0 15px #ffdc65,0 4px 0 #ad5808}
+#moorLeft {left:4%}
+#moorRight {right:4%}
+#moorReset .icon,#moorStill .icon {color:#ffdc5b}
+#moorField[data-source=demo] #moorReset {display:none}
+#moorField:not([data-source=demo]) #moorStill:not([hidden])+#moorReset {width:var(--control);padding:0;font-size:0}
+#moorField:not([data-source=demo]) #moorStill:not([hidden])+#moorReset .icon {width:26px;height:26px}
+#panel .moorTitle {display:flex;align-items:center;justify-content:center;gap:10px}
+#panel .moorTitle img {width:clamp(59px,16vmin,94px);filter:drop-shadow(0 3px 4px #00668940)}
+#panel .moorNote {max-width:430px}
+#panel[data-page=moorResult] .reward {width:min(61vw,38vh,278px);margin-block:5px}
+#panel[data-page=moorSetup] .segments {width:100%}
+#panel[data-page=moorSetup] .switch {width:100%;margin:0;text-align:left}
+#panel[data-page=moorSetup] .sheet:has(.switch) {gap:clamp(7px,1.8vmin,14px)}
+#panel[data-page=moorSetup] .switch small {line-height:1.15}
+@media (orientation:portrait) and (max-height:610px){
+  #panel[data-page=moorSetup] .sheet:has(.switch) {padding-block:14px}
+  #panel[data-page=moorSetup] .sheet:has(.switch) .select {gap:3px;min-height:64px;padding:7px}
+  #panel[data-page=moorSetup] .sheet:has(.switch) .select .icon {display:none}
+  #panel[data-page=moorSetup] .sheet:has(.switch) .moorTitle img {width:46px}
+}
+#panel[data-page=moorSetup] .sheet {max-width:520px;gap:clamp(10px,2.7vmin,18px)}
+#panel[data-page=moorPause] .sheet {gap:12px}
+#panel .speciesTabs:has([data-do=spark]) {gap:7px}
+#panel .speciesTabs [data-do=spark] img {max-width:50px;object-fit:contain}
+@keyframes moorSwim {0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-5%) rotate(2deg)}}
+@keyframes moorCall {0%,100%{scale:.98;opacity:.96}50%{scale:1.12;opacity:.46}}
+@keyframes moorGreeting {0%{scale:1;rotate:0deg}65%{scale:1.22;rotate:-9deg}100%{scale:1.11;rotate:0deg}}
+:root[data-motion=low] #moorField *,:root[data-motion=low] #moorField *::after,:root[data-motion=low] #moorField *::before {animation:none!important}
+@media (max-width:385px) {
+  #moorControls {gap:7px}
+  #moorControls .glass {font-size:14px;padding-inline:10px}
+  #moorLeft {left:0}
+  #moorRight {right:0}
+  #moorControls .turn {padding-inline:0}
+  #panel .speciesTabs:has([data-do=spark]) button {padding:3px 5px;min-width:50px}
+  #panel .speciesTabs:has([data-do=spark]) {gap:4px}
+}
+@media (orientation:landscape) and (max-height:590px) {
+  #panel[data-page=moorSetup] .sheet {max-width:740px;display:grid;grid-template-columns:1fr 1fr;gap:10px 24px}
+  #panel[data-page=moorSetup] .sheet>:not(.close,.modes,.moorNote,.switch,.action,.segments) {grid-column:span 2;justify-self:center}
+  #panel[data-page=moorSetup] .sheet .modes {grid-column:1;grid-row:2}
+  #panel[data-page=moorSetup] .sheet .segments {grid-column:1;grid-row:3}
+  #panel[data-page=moorSetup] .sheet .moorNote {grid-column:2;grid-row:2}
+  #panel[data-page=moorSetup] .sheet .switch {grid-column:2;grid-row:3;padding:6px;min-height:45px}
+  #panel[data-page=moorSetup] .sheet .switch small {font-size:12px}
+  #panel[data-page=moorSetup] .sheet .action {grid-column:span 2;justify-self:center}
+  #panel[data-page=moorSetup] .sheet:not(:has(.segments)) .modes {grid-row:2}
+  #panel[data-page=moorSetup] .sheet:has(.segments):not(:has(.switch)) .action {grid-column:2}
+  #panel[data-page=moorSetup] .segments {max-width:416px}
+  #panel .moorTitle img {width:58px}
+  #panel[data-page=moorResult] .reward {width:min(29vw,44vh)}
+}
+@media (orientation:landscape) and (max-height:390px) {
+  #panel[data-page=moorSetup] .sheet {gap:7px 15px}
+  #panel[data-page=moorSetup] .modes {gap:6px}
+  #panel[data-page=moorSetup] .select {display:flex;flex-direction:column;gap:2px;min-height:56px}
+  #panel[data-page=moorSetup] .select .icon {display:none}
+  #panel[data-page=moorSetup] .select b {font-size:clamp(13px,2vw,16px)}
+  #panel[data-page=moorSetup] .sheet .fine {font-size:13px}
+  #panel .moorTitle img {width:44px}
+  #panel[data-page=moorSetup] .sheet {padding-block:10px}
+  #panel[data-page=moorSetup] .action {margin-bottom:2px}
+}
